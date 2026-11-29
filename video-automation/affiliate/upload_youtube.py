@@ -85,12 +85,7 @@ def expected_channel_id(youtube, channel: str) -> str:
     mine = youtube.channels().list(part="id,snippet", mine=True, maxResults=50).execute()
     mine_ids = {item.get("id") for item in mine.get("items", [])}
     if channel == "shopee":
-        handle = os.getenv("YOUTUBE_CHANNEL_HANDLE_SHOPEE", "Achadinhos_na_internet-k7l").strip().lstrip("@")
-        result = youtube.channels().list(part="id,snippet", forHandle=handle).execute()
-        matches = result.get("items", [])
-        if len(matches) != 1:
-            raise RuntimeError(f"Não foi possível resolver o canal Shopee pelo identificador @{handle}.")
-        expected = matches[0]["id"]
+        expected = os.getenv("YOUTUBE_CHANNEL_ID_SHOPEE", "UC3LvNIrhBVC-BLrbQFjNjfA").strip()
     else:
         expected = os.getenv("YOUTUBE_CHANNEL_ID_INSTAGRAM", "UCohMWgbxtcAyp8HBFVIdNrQ").strip()
     if not expected or expected not in mine_ids:
