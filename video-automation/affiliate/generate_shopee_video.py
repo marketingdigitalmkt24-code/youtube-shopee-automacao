@@ -36,6 +36,12 @@ def current_slot() -> int:
     ) + 1
 
 
+def money(value) -> str:
+    """Brazilian currency formatter kept for legacy tests; never used in video copy."""
+    formatted = f"{float(value):,.2f}"
+    return "R$ " + formatted.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def safe_id(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "-", str(value))
 
