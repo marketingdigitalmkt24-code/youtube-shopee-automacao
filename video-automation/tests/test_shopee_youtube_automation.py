@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "video-automation" / "affiliate"))
 
 import generate_shopee_video as shopee
+import fetch_shopee_products as feed
 import upload_youtube
 
 
@@ -19,6 +20,23 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
 
     def test_safe_product_id(self):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
+
+    def test_official_api_payload_uses_selected_keyword(self):
+        payload = feed.build_payload("cozinha")
+        self.assertIn('productOfferV2(keyword: "cozinha"', payload)
+        self.assertIn("offerLink", payload)
+
+    def test_api_response_keeps_only_real_affiliate_offers(self):
+        root = {"data": {"productOfferV2": {"nodes": [
+            {"itemId": "123", "productName": "Produto real", "imageUrl": "https://img.example/a.jpg", "offerLink": "https://shopee.com.br/offer", "productLink": "https://shopee.com.br/product", "priceMin": "19.90"},
+            {"itemId": "456", "productName": "Sem link", "imageUrl": "https://img.example/b.jpg", "offerLink": "http://inseguro.example/offer"},
+            {"itemId": "x", "productName": "ID inválido", "imageUrl": "https://img.example/c.jpg", "offerLink": "https://shopee.com.br/offer"}
+        ]}}}
+        products = feed.normalize_products(root, "cozinha")
+        self.assertEqual(len(products), 1)
+        self.assertEqual(products[0]["item_id"], "123")
+        self.assertEqual(products[0]["affiliate_url"], "https://shopee.com.br/offer")
+        self.assertEqual(products[0]["keyword"], "cozinha")
 
     def test_shopee_requires_its_dedicated_oauth_token(self):
         with patch.dict(os.environ, {
