@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import re
@@ -54,6 +55,16 @@ def words(value: str) -> set[str]:
     }}
 
 
+def image_match_words(value: str) -> set[str]:
+    """Remove numeric and generic catalog terms before image relevance scoring."""
+    generic = {
+        "kit", "kits", "unidade", "unidades", "unit", "units", "peca", "pecas",
+        "piece", "pieces", "pack", "set", "produto", "produtos", "product",
+        "products", "original", "novo", "nova", "new", "oferta", "promocao",
+        "shopee", "item", "items", "pcs", "unid",
+    }
+    return {token for token in words(value) if not token.isdigit() and token not in generic}
+
 
 def clean_product_name(value: str, shop_name: str = "") -> str:
     """Remove seller noise, including a recognizable seller-name suffix."""
@@ -98,6 +109,18 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
     name = re.sub(r"[|•·]+", " ", name)
     name = re.sub(r"\s+[-–—:]\s*$", "", name)
     name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
+    # Remove a repeated trailing quantity range when the same range is already
+    # stated earlier in the product title.
+    trailing_range = re.search(
+        r"(?i)\s+(?:com|contendo|acompanha)\s+(\d+)\s*(?:a|á|ate|até|-)\s*(\d+)\s+(?:unidades?|unid|pecas?|peças?)\s*$",
+        name,
+    )
+    if trailing_range:
+        first, second = trailing_range.group(1), trailing_range.group(2)
+        earlier = name[:trailing_range.start()]
+        range_pattern = rf"(?i)\b{re.escape(first)}\s*(?:a|á|ate|até|-)\s*{re.escape(second)}\b"
+        if re.search(range_pattern, earlier):
+            name = earlier.rstrip(" -–—|,.;:/")
     return name[:180].strip() or "Produto Shopee"
 
 
@@ -110,7 +133,7 @@ def hashtag(value: str) -> str:
 
 def search_similar_images(product_name: str, official_image: Path, output_dir: Path) -> list[dict]:
     """Find licensed product-related visuals from Wikimedia Commons and Openverse."""
-    product_words = words(product_name)
+    product_words = image_match_words(product_name)
     normalized_query = unicodedata.normalize("NFKD", product_name.lower())
     normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))
     tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
@@ -195,8 +218,11 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
             continue
         if not image_url.startswith("https://") or not landing.startswith("https://"):
             continue
-        overlap = len(product_words & words(title))
-        if overlap < 1:
+        candidate_words = image_match_words(title)
+        overlap = len(product_words & candidate_words)
+        # At least two product-specific terms must match; numeric coincidences
+        # and generic words such as 'kit' are never sufficient.
+        if overlap < 2:
             continue
         ranked.append((overlap, item))
     ranked.sort(key=lambda pair: pair[0], reverse=True)
@@ -220,7 +246,10 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
                 check.verify()
             downloaded.append({
                 "path": str(target), "title": str(item.get("title") or "Imagem relacionada"),
-                "creator": str(item.get("creator") or "autor não informado"),
+                "creator": re.sub(
+                    r"\s+", " ",
+                    html.unescape(re.sub(r"<[^>]+>", " ", str(item.get("creator") or "autor não informado"))),
+                ).strip(),
                 "license": str(item.get("license") or "").upper(),
                 "url": str(item.get("foreign_landing_url") or ""),
                 "source": str(item.get("_source") or "Openverse"),
