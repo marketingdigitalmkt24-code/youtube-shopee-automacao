@@ -92,6 +92,26 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertTrue(any("api.openverse.org" in url for url in called_urls))
             self.assertTrue(any("commons.wikimedia.org" in url for url in called_urls))
 
+    def test_clean_product_name_removes_duplicate_quantity_range(self):
+        self.assertEqual(
+            shopee.clean_product_name(
+                "KIT De 100 á 300 Tampas De Plástico Descartável Para Alimento Com 100 Ate 300 Unidades"
+            ),
+            "KIT De 100 á 300 Tampas De Plástico Descartável Para Alimento",
+        )
+
+    def test_image_matching_ignores_numbers_and_generic_catalog_words(self):
+        product_terms = shopee.image_match_words(
+            "KIT De 100 á 300 Tampas De Plástico Descartável Para Alimento Com 100 Ate 300 Unidades"
+        )
+        unrelated_car = shopee.image_match_words("Alternative Cars Swallow 100 kit car at Te Papa")
+        unrelated_mortar = shopee.image_match_words(
+            "A copper alloy Iron Age to Roman cosmetic mortar dating to 100 BC AD 300"
+        )
+        self.assertFalse(product_terms & unrelated_car)
+        self.assertFalse(product_terms & unrelated_mortar)
+        self.assertTrue({"tampas", "plastico", "descartavel", "alimento"} <= product_terms)
+
     def test_safe_product_id(self):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
 
