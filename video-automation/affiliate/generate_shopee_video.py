@@ -68,7 +68,12 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
         if len(seller_tokens) >= 2 and title_tokens:
             matched = 0
             for count in range(min(len(title_tokens), len(seller_tokens)), 1, -1):
-                if title_tokens[-count:] == seller_tokens[:count]:
+                trailing = title_tokens[-count:]
+                seller_prefix = seller_tokens[:count]
+                if all(
+                    left == right or left.startswith(right) or right.startswith(left)
+                    for left, right in zip(trailing, seller_prefix)
+                ):
                     matched = count
                     break
             if matched >= 2 and matched / len(seller_tokens) >= 0.60:
