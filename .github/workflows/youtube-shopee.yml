@@ -25,7 +25,7 @@ on:
         description: "Publicar publicamente depois das validações"
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: write
@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' }}
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -135,6 +135,10 @@ jobs:
         run: |
           python video-automation/affiliate/upload_youtube.py \
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
+      - name: Validate YouTube OAuth and Shopee channel without publishing
+        run: |
+          python video-automation/affiliate/upload_youtube.py \\
+            --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Publish publicly to Achadinhos na Internet
         if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
         env:
