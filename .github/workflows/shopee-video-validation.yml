@@ -33,3 +33,54 @@ jobs:
         run: python -m py_compile video-automation/affiliate/generate_shopee_video.py video-automation/affiliate/fetch_shopee_products.py video-automation/affiliate/upload_youtube.py video-automation/affiliate/video_common.py
       - name: Run regression tests
         run: python -m unittest discover -s video-automation/tests -p 'test_shopee_youtube_automation.py' -v
+
+  live-dry-run:
+    # Real product generation only on trusted pushes to main; never uploads to YouTube.
+    if: ${{ github.event_name == 'push' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
+      SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
+      AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install Python dependencies
+        run: python -m pip install -r video-automation/affiliate/requirements.txt
+      - name: Fetch a real product from the official Shopee Affiliate API
+        run: |
+          set -euo pipefail
+          python video-automation/affiliate/fetch_shopee_products.py \
+            --slot 1 --output "$RUNNER_TEMP/shopee-products.json"
+      - name: Generate real video, voiceover, licensed images, subtitles and SEO
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+        run: |
+          set -euo pipefail
+          run_date="$(TZ=America/Sao_Paulo date +%F)"
+          echo "RUN_DATE=$run_date" >> "$GITHUB_ENV"
+          python video-automation/affiliate/generate_shopee_video.py \
+            --products-json "$RUNNER_TEMP/shopee-products.json" \
+            --date "$run_date" --slot 1
+      - name: Validate generated package without uploading
+        run: |
+          set -euo pipefail
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot 1 --dry-run
+          echo "NO_YOUTUBE_UPLOAD: true"
+      - name: Preserve generated test package
+        uses: actions/upload-artifact@v6
+        with:
+          name: shopee-live-dry-run-${{ github.run_id }}
+          path: video-automation/output/affiliate/shopee/${{ env.RUN_DATE }}/
+          if-no-files-found: error
+          retention-days: 3
