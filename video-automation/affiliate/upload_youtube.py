@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Publish validated affiliate videos publicly to the explicitly selected YouTube channel."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+from video_common import release_marker_exists, upload_release_marker
+
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+]
+
+
+def validate_video(video: Path, metadata: dict):
+    thumbnail = Path(metadata["thumbnail"])
+    subtitles = Path(metadata["subtitles"])
+    if not video.is_file() or video.stat().st_size < 100_000:
+        raise RuntimeError("MP4 ausente ou abaixo do tamanho mínimo.")
+    if not thumbnail.is_file() or thumbnail.stat().st_size < 10_000:
+        raise RuntimeError("Thumbnail ausente ou inválida.")
+    if not subtitles.is_file() or subtitles.stat().st_size < 20:
+        raise RuntimeError("Legendas SRT ausentes ou vazias.")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration:stream=codec_type,codec_name,width,height",
+         "-of", "json", str(video)],
+        capture_output=True, text=True, check=True,
+    )
+    data = json.loads(probe.stdout)
+    streams = data.get("streams", [])
+    image = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    duration = float(data.get("format", {}).get("duration", 0))
+    if not image or image.get("codec_name") != "h264" or image.get("width") != 1920 or image.get("height") != 1080:
+        raise RuntimeError("Vídeo precisa estar em H.264, 1920x1080 e horizontal 16:9.")
+    if not audio or audio.get("codec_name") != "aac":
+        raise RuntimeError("Trilha de narração AAC ausente.")
+    if duration < 8 or duration > 180:
+        raise RuntimeError(f"Duração fora do intervalo permitido: {duration:.1f}s.")
+    if not metadata.get("title") or not metadata.get("description") or not metadata.get("tags"):
+        raise RuntimeError("Metadados SEO incompletos.")
+    if metadata.get("channel") == "shopee":
+        if not str(metadata.get("affiliate_url", "")).startswith("https://"):
+            raise RuntimeError("Link oficial de afiliado ausente.")
+        if metadata.get("source") != "Shopee Affiliate API productOfferV2":
+            raise RuntimeError("Origem do produto não validada.")
+    if metadata.get("channel") == "instagram":
+        if "https://www.agenciamkt.top/" not in metadata["description"]:
+            raise RuntimeError("Link de destino da Agência MKT ausente na descrição.")
+    return duration
+
+
+def youtube_client(channel: str):
+    client_id = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+    refresh_name = "YOUTUBE_REFRESH_TOKEN_SHOPEE" if channel == "shopee" else "YOUTUBE_REFRESH_TOKEN_INSTAGRAM"
+    # This public repository accepts only the Shopee channel's dedicated OAuth token.
+    refresh_token = os.getenv(refresh_name, "").strip()
+    if not all((client_id, client_secret, refresh_token)):
+        raise RuntimeError(f"Configure YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET e {refresh_name}.")
+    credentials = Credentials(
+        token=None,
+        refresh_token=refresh_token,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=client_id,
+        client_secret=client_secret,
+        scopes=SCOPES,
+    )
+    credentials.refresh(Request())
+    return build("youtube", "v3", credentials=credentials, cache_discovery=False)
+
+
+def expected_channel_id(youtube, channel: str) -> str:
+    mine = youtube.channels().list(part="id,snippet", mine=True, maxResults=50).execute()
+    mine_ids = {item.get("id") for item in mine.get("items", [])}
+    if channel == "shopee":
+        handle = os.getenv("YOUTUBE_CHANNEL_HANDLE_SHOPEE", "Achadinhos_na_internet-k7l").strip().lstrip("@")
+        result = youtube.channels().list(part="id,snippet", forHandle=handle).execute()
+        matches = result.get("items", [])
+        if len(matches) != 1:
+            raise RuntimeError(f"Não foi possível resolver o canal Shopee pelo identificador @{handle}.")
+        expected = matches[0]["id"]
+    else:
+        expected = os.getenv("YOUTUBE_CHANNEL_ID_INSTAGRAM", "UCohMWgbxtcAyp8HBFVIdNrQ").strip()
+    if not expected or expected not in mine_ids:
+        raise RuntimeError(
+            f"O OAuth conectado não tem acesso ao canal configurado ({expected}). "
+            "Nenhum vídeo foi enviado; confira a autorização do canal e o refresh token."
+        )
+    print(f"YOUTUBE_TARGET_CHANNEL_OK: {expected} ({channel})", flush=True)
+    return expected
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--channel", choices=("shopee", "instagram"), required=True)
+    parser.add_argument("--date", required=True)
+    parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    root = Path(f"video-automation/output/affiliate/{args.channel}/{args.date}")
+    candidates = []
+    for sidecar in root.glob("*.json"):
+        try:
+            metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if metadata.get("channel") == args.channel and str(metadata.get("date")) == args.date and int(metadata.get("slot", 0)) == args.slot:
+            candidates.append((sidecar, metadata))
+    if len(candidates) != 1:
+        raise RuntimeError(f"Esperado exatamente um vídeo para {args.channel} {args.date} slot {args.slot}; encontrados {len(candidates)}.")
+    sidecar, metadata = candidates[0]
+    video = Path(metadata["video"])
+    duration = validate_video(video, metadata)
+    content_id = str(metadata.get("content_id", "")).strip()
+    if not content_id:
+        raise RuntimeError("Identificador editorial ausente.")
+    prefix = "product" if args.channel == "shopee" else "topic"
+    marker_name = f"{args.date}-slot-{args.slot:02d}-{prefix}-{content_id}.json"
+    print(f"READY: {video.name} | {metadata['title']} | duration={duration:.1f}s", flush=True)
+
+    if args.dry_run:
+        print("DRY_RUN_OK: vídeo, SEO, thumbnail e legendas validados; nenhum upload executado.")
+        return 0
+    if os.getenv("YOUTUBE_PUBLIC_PUBLISH_APPROVED", "").lower() != "true":
+        raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
+
+    if release_marker_exists(args.channel, args.date, marker_name):
+        print(f"YOUTUBE_SKIP_DUPLICATE: {marker_name}", flush=True)
+        return 0
+
+    youtube = youtube_client(args.channel)
+    channel_id = expected_channel_id(youtube, args.channel)
+    category_id = "26" if args.channel == "shopee" else "22"
+    request = youtube.videos().insert(
+        part="snippet,status",
+        body={
+            "snippet": {
+                "title": metadata["title"][:100],
+                "description": metadata["description"][:5000],
+                "categoryId": category_id,
+                "tags": metadata["tags"][:20],
+            },
+            "status": {
+                "privacyStatus": "public",
+                "selfDeclaredMadeForKids": False,
+            },
+        },
+        media_body=MediaFileUpload(str(video), mimetype="video/mp4", resumable=True),
+        notifySubscribers=False,
+    )
+    response = request.execute()
+    video_id = response.get("id")
+    if not video_id:
+        raise RuntimeError("O YouTube não retornou o ID do vídeo enviado.")
+    youtube.thumbnails().set(
+        videoId=video_id,
+        media_body=MediaFileUpload(str(metadata["thumbnail"]), mimetype="image/jpeg"),
+    ).execute()
+    marker = {
+        "channel": args.channel,
+        "channel_id": channel_id,
+        "video_id": video_id,
+        "date": args.date,
+        "slot": args.slot,
+        "content_id": content_id,
+        "title": metadata["title"],
+        "privacy_status": "public",
+        "marker_name": marker_name,
+    }
+    upload_release_marker(args.channel, args.date, marker_name, marker)
+    print(f"YOUTUBE_PUBLIC_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(f"YOUTUBE_PUBLISH_ERROR: {error}", file=sys.stderr)
+        raise SystemExit(1)
