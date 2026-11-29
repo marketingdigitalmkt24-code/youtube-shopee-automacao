@@ -36,12 +36,12 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             audio = output_dir / "silent.wav"
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error", "-f", "lavfi",
-                "-i", "anullsrc=r=44100:cl=stereo", "-t", "4", str(audio)
+                "-i", "sine=frequency=440:sample_rate=44100:duration=12", "-t", "12", str(audio)
             ], check=True)
             subtitles = output_dir / "voice.srt"
-            shopee.build_srt("Conheça o produto. Link na descrição.", 4.0, subtitles)
+            shopee.build_srt("Conheça o produto. Link na descrição.", 12.0, subtitles)
             video = output_dir / "story.mp4"
-            shopee.render_story_video(slides, audio, subtitles, video, 4.0)
+            shopee.render_story_video(slides, audio, subtitles, video, 12.0)
             self.assertTrue(video.is_file())
             self.assertGreater(video.stat().st_size, 100_000)
 
