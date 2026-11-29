@@ -147,6 +147,11 @@ def main():
             raise RuntimeError("O vídeo informado não pertence ao canal configurado; ledger não alterado.")
         if item.get("status", {}).get("privacyStatus") != "public":
             raise RuntimeError("O vídeo existente não está público; ledger não alterado.")
+        if item.get("snippet", {}).get("title", "") != metadata["title"][:100]:
+            raise RuntimeError(
+                "O vídeo existente não corresponde ao produto gerado neste slot; "
+                "ledger não alterado para evitar marcar conteúdo incorreto."
+            )
         marker = {
             "channel": args.channel,
             "channel_id": channel_id,
