@@ -120,6 +120,41 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
     return downloaded
 
 
+def make_product_thumbnail(scene: Path, product_name: str, output: Path):
+    with Image.open(scene) as source:
+        image = source.convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((30, 510, 1250, 690), radius=24, fill=(12, 15, 22), outline=(255, 255, 255), width=3)
+    font = get_font(48, True)
+    lines = []
+    for word in product_name.split():
+        candidate = (lines[-1] + " " + word).strip() if lines else word
+        if draw.textbbox((0, 0), candidate, font=font)[2] <= 1120:
+            if lines:
+                lines[-1] = candidate
+            else:
+                lines.append(candidate)
+        else:
+            lines.append(word)
+    while len(lines) > 2 and font.size > 34:
+        font = get_font(font.size - 4, True)
+        lines = []
+        for word in product_name.split():
+            candidate = (lines[-1] + " " + word).strip() if lines else word
+            if draw.textbbox((0, 0), candidate, font=font)[2] <= 1120:
+                if lines:
+                    lines[-1] = candidate
+                else:
+                    lines.append(candidate)
+            else:
+                lines.append(word)
+    y = 535
+    for line in lines[:2]:
+        draw.text((65, y), line, font=font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+        y += font.size + 8
+    image.save(output, "JPEG", quality=94, optimize=True)
+
+
 def make_scene(product_name: str, image_path: Path, similar_images: list[dict], output: Path):
     image = gradient_background((18, 22, 31), (47, 34, 29))
     draw = ImageDraw.Draw(image)
@@ -277,7 +312,7 @@ def main():
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
     render_video(scene, audio, subtitles, video)
-    make_thumbnail(scene, name, thumbnail, name, (255, 125, 32))
+    make_product_thumbnail(scene, name, thumbnail)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
