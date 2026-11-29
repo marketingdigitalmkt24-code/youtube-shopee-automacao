@@ -118,7 +118,7 @@ jobs:
         env:
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
         run: |
-          python video-automation/affiliate/fetch_shopee_products.py \\
+          python video-automation/affiliate/fetch_shopee_products.py \
             --slot "$RUN_SLOT" --output "$RUNNER_TEMP/shopee-products.json"
       - name: Generate original product video, voiceover, subtitles and SEO
         env:
