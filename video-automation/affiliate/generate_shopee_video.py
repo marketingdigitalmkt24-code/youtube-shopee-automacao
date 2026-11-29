@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate an original Shopee product video from the authenticated official affiliate feed."""
+"""Generate clean, SEO-focused Shopee product videos from the official affiliate feed."""
 from __future__ import annotations
 
 import argparse
@@ -7,8 +7,10 @@ import asyncio
 import json
 import os
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import edge_tts
@@ -23,6 +25,7 @@ from video_common import (
 SCHEDULE = [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0), (15, 30), (17, 0), (18, 30), (20, 0), (21, 30)]
 OUT = Path("video-automation/output/affiliate/shopee")
 VOICE = os.getenv("AFFILIATE_TTS_VOICE", "pt-BR-AntonioNeural")
+OPENVERSE_API = "https://api.openverse.org/v1/images/"
 
 
 def current_slot() -> int:
@@ -33,47 +36,123 @@ def current_slot() -> int:
     ) + 1
 
 
-def money(value):
-    if value is None:
-        return None
-    return f"R$ {float(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
 def safe_id(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "-", str(value))
 
 
-def make_scene(product: dict, image_path: Path, output: Path):
-    image = gradient_background((24, 21, 30), (66, 35, 22))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((65, 65, 610, 145), radius=24, fill=(255, 120, 30))
-    draw.text((98, 82), "ACHADINHOS NA INTERNET", font=get_font(30, True), fill=(20, 18, 16))
-    draw.text((72, 220), "ACHADO DO DIA", font=get_font(30, True), fill=(255, 195, 115))
-    name = str(product["name"])
-    y = draw_wrapped(draw, name, 72, 285, get_font(66, True), (255, 255, 255), 800, 18, 4)
-    if product.get("price_min") is not None:
-        price = money(product["price_min"])
-        draw.rounded_rectangle((70, min(y + 28, 790), 710, min(y + 145, 910)), radius=25, fill=(255, 126, 34))
-        draw.text((105, min(y + 48, 810)), price, font=get_font(68, True), fill=(25, 20, 18))
-    details = []
-    if product.get("sales") is not None:
-        details.append(f"{int(float(product['sales'])):,} vendas informadas".replace(",", "."))
-    if product.get("shop_name"):
-        details.append(str(product["shop_name"])[:42])
-    if details:
-        draw_wrapped(draw, " • ".join(details), 78, 900, get_font(26, True), (255, 226, 195), 780, 8, 2)
+def words(value: str) -> set[str]:
+    normalized = unicodedata.normalize("NFKD", value.lower())
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    return {w for w in re.findall(r"[a-z0-9]{3,}", normalized) if w not in {
+        "com", "para", "uma", "uns", "das", "dos", "the", "and", "por", "sem"
+    }}
 
-    with Image.open(image_path) as source:
-        source = source.convert("RGB")
-        source.thumbnail((820, 820), Image.Resampling.LANCZOS)
-        card = Image.new("RGB", (900, 900), (255, 255, 255))
-        card.paste(source, ((900 - source.width) // 2, (900 - source.height) // 2))
-        card = ImageEnhance.Contrast(card).enhance(1.03)
-        card = card.filter(ImageFilter.SMOOTH)
-    image.paste(card, (940, 95))
+
+def hashtag(value: str) -> str:
+    normalized = unicodedata.normalize("NFKD", value)
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    parts = re.findall(r"[A-Za-z0-9]+", normalized)
+    return "#" + "".join(part[:1].upper() + part[1:] for part in parts) if parts else ""
+
+
+def search_similar_images(product_name: str, official_image: Path, output_dir: Path) -> list[dict]:
+    """Find optional Creative Commons visuals; official Shopee image always remains primary."""
+    try:
+        response = requests.get(
+            OPENVERSE_API,
+            params={"q": product_name[:120], "license": "cc0,by,by-sa", "page_size": 12},
+            headers={"User-Agent": "ShopeeVideoAutomation/1.0 (product visual search)"},
+            timeout=18,
+        )
+        response.raise_for_status()
+        results = response.json().get("results", [])
+    except (requests.RequestException, ValueError, TypeError):
+        print("OPENVERSE_SEARCH_SKIPPED: pesquisa de imagens indisponível; usando imagem oficial.")
+        return []
+
+    product_words = words(product_name)
+    ranked = []
+    for item in results:
+        title = str(item.get("title") or "")
+        creator = str(item.get("creator") or "")
+        license_code = str(item.get("license") or "").lower()
+        image_url = str(item.get("thumbnail") or item.get("url") or "")
+        landing = str(item.get("foreign_landing_url") or "")
+        if license_code not in {"cc0", "by", "by-sa"}:
+            continue
+        if not image_url.startswith("https://") or not landing.startswith("https://"):
+            continue
+        overlap = len(product_words & words(title))
+        if overlap < 1:
+            continue
+        ranked.append((overlap, item))
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+
+    downloaded = []
+    for index, (_, item) in enumerate(ranked[:2], start=1):
+        target = output_dir / f"similar-{index}.jpg"
+        try:
+            image_response = requests.get(
+                item["thumbnail"] if str(item.get("thumbnail", "")).startswith("https://") else item["url"],
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=18,
+            )
+            image_response.raise_for_status()
+            if not image_response.headers.get("Content-Type", "").lower().startswith("image/"):
+                continue
+            target.write_bytes(image_response.content)
+            with Image.open(target) as check:
+                if check.width < 180 or check.height < 180:
+                    target.unlink(missing_ok=True)
+                    continue
+                check.verify()
+            downloaded.append({
+                "path": str(target),
+                "title": str(item.get("title") or "Imagem relacionada"),
+                "creator": str(item.get("creator") or "autor não informado"),
+                "license": str(item.get("license") or "").upper(),
+                "url": str(item.get("foreign_landing_url") or ""),
+            })
+        except (requests.RequestException, OSError, ValueError):
+            target.unlink(missing_ok=True)
+            continue
+    print(f"SIMILAR_IMAGES_FOUND: {len(downloaded)} imagem(ns) Creative Commons.")
+    return downloaded
+
+
+def make_scene(product_name: str, image_path: Path, similar_images: list[dict], output: Path):
+    image = gradient_background((18, 22, 31), (47, 34, 29))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((930, 85, 1850, 1005), radius=42, outline=(255, 190, 120), width=8)
-    draw.text((1020, 1015), "LINK DO PRODUTO NA DESCRIÇÃO", font=get_font(28, True), fill=(255, 222, 194))
+
+    # Product name is the only text placed in the visual.
+    draw_wrapped(draw, product_name, 72, 70, get_font(54, True), (255, 255, 255), 790, 14, 4)
+
+    def fit_card(path: Path, size: tuple[int, int], background=(255, 255, 255)):
+        with Image.open(path) as source:
+            source = source.convert("RGB")
+            source.thumbnail(size, Image.Resampling.LANCZOS)
+            card = Image.new("RGB", size, background)
+            card.paste(source, ((size[0] - source.width) // 2, (size[1] - source.height) // 2))
+            return ImageEnhance.Contrast(card).enhance(1.04).filter(ImageFilter.SMOOTH)
+
+    # Exact product image from the official Shopee affiliate listing.
+    main_card = fit_card(image_path, (980, 900))
+    image.paste(main_card, (870, 90))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((860, 80, 1860, 1000), radius=34, outline=(255, 255, 255), width=5)
+
+    # Similar web images are supplementary only and appear only when a relevant,
+    # downloadable Creative Commons result is found.
+    for index, item in enumerate(similar_images[:2]):
+        x = 75 + index * 365
+        y = 560
+        try:
+            card = fit_card(Path(item["path"]), (320, 320))
+            image.paste(card, (x, y))
+            draw = ImageDraw.Draw(image)
+            draw.rounded_rectangle((x - 5, y - 5, x + 325, y + 325), radius=18, outline=(230, 230, 230), width=4)
+        except (OSError, ValueError, KeyError):
+            continue
     image.save(output, "JPEG", quality=94, optimize=True)
 
 
@@ -95,12 +174,10 @@ def main():
     if not products:
         raise RuntimeError("A API da Shopee não retornou produtos.")
     used = used_content_ids("shopee", args.date, "product")
-    product = next(
-        (item for item in products if str(item.get("item_id", "")).strip() not in used),
-        None,
-    )
+    product = next((item for item in products if str(item.get("item_id", "")).strip() not in used), None)
     if product is None:
         raise RuntimeError("Todos os produtos retornados já foram publicados neste mês; nenhum vídeo repetido foi criado.")
+
     item_id = str(product.get("item_id", "")).strip()
     affiliate_url = str(product.get("affiliate_url", "")).strip()
     image_url = str(product.get("image_url", "")).strip()
@@ -121,50 +198,76 @@ def main():
             raise RuntimeError("A imagem do produto possui resolução insuficiente.")
         check.verify()
 
-    price = money(product.get("price_min"))
-    sales = product.get("sales")
     name = str(product["name"]).strip()
-    shop = str(product.get("shop_name") or "loja da Shopee").strip()
+    keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
+    similar_images = search_similar_images(name, image_path, day)
+
+    # No price, sales count or shop name is spoken or displayed.
     narration = (
-        f"Olha este achadinho da Shopee: {name}. "
-        f"O produto aparece na busca de {product.get('keyword') or 'ofertas populares'} e é vendido por {shop}. "
-        + (f"O preço encontrado na consulta foi {price}. " if price else "Confira o preço atualizado diretamente na página do produto. ")
-        + (f"A API da Shopee informa {int(float(sales))} vendas para este item. " if sales is not None else "")
-        + "Antes de comprar, confira as fotos, as avaliações, o vendedor, o frete e o prazo de entrega. "
-        + "Preço e disponibilidade podem mudar a qualquer momento. "
-        + "Se quiser conferir os detalhes, o link de afiliado deste produto está na descrição. "
-        + "Podemos receber uma comissão por compras feitas por esse link, sem custo adicional para você. "
-        + "Siga o canal Achadinhos na Internet para descobrir mais produtos interessantes."
+        f"{name}. "
+        f"Veja este produto encontrado na Shopee, na categoria {keyword}. "
+        "Confira as fotos, os detalhes, as avaliações do vendedor, o frete e a disponibilidade diretamente no anúncio. "
+        "O link para consultar o produto está na descrição deste vídeo. "
+        "Podemos receber uma comissão por compras feitas pelo link de afiliado, sem custo adicional para você."
     )
-    title = f"{name} na Shopee: achadinho para conferir | Achadinhos na Internet"
-    title = title[:100]
+
+    # Keep the YouTube title strictly equal to the product name.
+    title = name[:100]
+
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
     if not site_url:
         feed_url = os.getenv("SHOPEE_FEED_URL", "").strip()
         if feed_url.endswith("/api/youtube-products"):
             site_url = feed_url.removesuffix("/api/youtube-products")
-    site_line = f"Veja mais achadinhos: {site_url}\\n\\n" if site_url.startswith("https://") else ""
-    description = (
-        f"ACHADINHO SHOPEE: {name}\\n\\n"
-        + (f"Preço consultado: {price} (pode mudar).\\n" if price else "")
-        + f"Confira fotos, detalhes, avaliações, frete e disponibilidade no anúncio oficial:\\n{affiliate_url}\\n\\n"
-        + site_line
-        + "Aviso: somos afiliados e podemos receber comissão por compras realizadas por determinados links, sem custo adicional para você. "
-        + "Os preços e a disponibilidade são definidos pela loja e podem mudar.\\n\\n"
-        + "#Shopee #Achadinhos #OfertasShopee #AchadinhosNaInternet"
-    )
-    tags = list(dict.fromkeys([
-        "achadinhos", "achadinhos shopee", "shopee ofertas", "produtos shopee",
-        "ofertas online", "compras online", "achados da internet",
-        str(product.get("keyword") or ""), *re.findall(r"[A-Za-zÀ-ÿ0-9]+", name.lower()),
-    ]))[:20]
+
+    description_parts = [
+        name,
+        "",
+        f"Conheça {name}. Veja fotos, características, avaliações e disponibilidade deste produto na Shopee.",
+        "",
+        "LINK DO PRODUTO:",
+        affiliate_url,
+    ]
+    if site_url.startswith("https://"):
+        description_parts.extend(["", "Mais achadinhos:", site_url])
+
+    description_parts.extend([
+        "",
+        "Antes de comprar, confira as informações, avaliações do vendedor, frete e prazo de entrega no anúncio oficial.",
+        "",
+        "TRANSPARÊNCIA:",
+        "Este vídeo contém link de afiliado. Podemos receber uma comissão por compras realizadas pelo link, sem custo adicional para você.",
+    ])
+
+    credits = [
+        f"{item['title']} — {item['creator']} — licença {item['license']}: {item['url']}"
+        for item in similar_images
+        if item.get("url")
+    ]
+    if credits:
+        description_parts.extend(["", "CRÉDITOS DAS IMAGENS COMPLEMENTARES:", *credits])
+
+    relevant_hashtags = []
+    for candidate in [hashtag(name), hashtag(keyword), "#Shopee", "#Achadinhos"]:
+        if candidate and candidate.lower() not in {value.lower() for value in relevant_hashtags}:
+            relevant_hashtags.append(candidate)
+    description_parts.extend(["", " ".join(relevant_hashtags[:5])])
+    description = "\n".join(description_parts)
+
+    tag_candidates = [
+        name, f"{name} shopee", keyword, "shopee", "achadinhos shopee",
+        "produtos shopee", "compras online", "ofertas online",
+        *sorted(words(name)),
+        *sorted(words(keyword)),
+    ]
+    tags = list(dict.fromkeys(tag.strip() for tag in tag_candidates if tag.strip()))[:20]
 
     scene = day / f"{stem}-scene.jpg"
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
     thumbnail = day / f"{stem}.jpg"
-    make_scene(product, image_path, scene)
+    make_scene(name, image_path, similar_images, scene)
     asyncio.run(make_audio(narration, audio))
     probe = __import__("subprocess").run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -174,7 +277,7 @@ def main():
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
     render_video(scene, audio, subtitles, video)
-    make_thumbnail(scene, name, thumbnail, "ACHADINHOS NA INTERNET", (255, 125, 32))
+    make_thumbnail(scene, name, thumbnail, name, (255, 125, 32))
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
@@ -182,11 +285,14 @@ def main():
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
+        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"SHOPEE_VIDEO_READY: {video}")
     print(f"SEO_TITLE: {title}")
+    print(f"SEO_TAGS: {', '.join(tags)}")
+    print(f"SIMILAR_IMAGES_USED: {len(similar_images)}")
     print(f"PRODUCT_SOURCE: {feed['source']} | product_id={item_id} | slot={slot}")
 
 
