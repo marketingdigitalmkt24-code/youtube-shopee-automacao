@@ -55,6 +55,43 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             "Tênis esportivo masculino tamanho 42",
         )
 
+    def test_clean_product_name_removes_recognizable_shop_suffix(self):
+        self.assertEqual(
+            shopee.clean_product_name(
+                "Forma Pão de Mel No1 Forminha Aço Flandres Kit 60 Unidades 5 cm Doce Recheado Mini Bolo Marília Util",
+                "Marília Utilidades Domésticas",
+            ),
+            "Forma Pão de Mel No1 Forminha Aço Flandres Kit 60 Unidades 5 cm Doce Recheado Mini Bolo",
+        )
+        self.assertEqual(
+            shopee.clean_product_name("Cafeteira Marília", "Marília Store"),
+            "Cafeteira Marília",
+        )
+
+    def test_licensed_image_search_uses_openverse_and_commons_fallback(self):
+        class EmptyResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"results": []} if "openverse" in self.url else {}
+
+            def __init__(self, url):
+                self.url = url
+
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(
+                shopee.requests, "get",
+                side_effect=lambda url, **kwargs: EmptyResponse(url),
+            ) as request:
+                result = shopee.search_similar_images(
+                    "Forma pão mel", Path(folder) / "official.jpg", Path(folder)
+                )
+            self.assertEqual(result, [])
+            called_urls = [call.args[0] for call in request.call_args_list]
+            self.assertTrue(any("api.openverse.org" in url for url in called_urls))
+            self.assertTrue(any("commons.wikimedia.org" in url for url in called_urls))
+
     def test_safe_product_id(self):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
 
