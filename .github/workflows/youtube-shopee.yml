@@ -1,0 +1,163 @@
+name: YouTube — Achadinhos Shopee
+
+on:
+  schedule:
+    # Horários locais de São Paulo: 08:00, 09:30, 11:00, 12:30, 14:00,
+    # 15:30, 17:00, 18:30, 20:00 e 21:30 (UTC-3).
+    - cron: "0 11 * * *"
+    - cron: "30 12 * * *"
+    - cron: "0 14 * * *"
+    - cron: "30 15 * * *"
+    - cron: "0 17 * * *"
+    - cron: "30 18 * * *"
+    - cron: "0 20 * * *"
+    - cron: "30 21 * * *"
+    - cron: "0 23 * * *"
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Horário de 1 a 10; vazio = detectar pelo horário local"
+        required: false
+        type: choice
+        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+      publish_public:
+        description: "Publicar publicamente depois das validações"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-shopee-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHOPEE_FEED_URL: ${{ vars.SHOPEE_FEED_URL }}
+      SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
+      SHOPEE_FEED_CRON_SECRET: ${{ secrets.SHOPEE_FEED_CRON_SECRET }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+      YOUTUBE_CHANNEL_HANDLE_SHOPEE: Achadinhos_na_internet-k7l
+      YOUTUBE_PUBLIC_PUBLISH_APPROVED: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public) }}
+      AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Install Python and free video tools
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+      - name: Install Python dependencies
+        run: python -m pip install -r video-automation/affiliate/requirements.txt
+      - name: Resolve local date and slot
+        id: schedule
+        env:
+          REQUESTED_SLOT: ${{ inputs.slot }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          run_date="$(TZ=America/Sao_Paulo date +%F)"
+          if [ -n "$REQUESTED_SLOT" ]; then
+            slot="$REQUESTED_SLOT"
+          elif [ -n "$SCHEDULE_CRON" ]; then
+            case "$SCHEDULE_CRON" in
+              "0 11 * * *") slot=1 ;;
+              "30 12 * * *") slot=2 ;;
+              "0 14 * * *") slot=3 ;;
+              "30 15 * * *") slot=4 ;;
+              "0 17 * * *") slot=5 ;;
+              "30 18 * * *") slot=6 ;;
+              "0 20 * * *") slot=7 ;;
+              "30 21 * * *") slot=8 ;;
+              "0 23 * * *") slot=9 ;;
+              "30 0 * * *") slot=10 ;;
+              *) echo "Unknown Shopee schedule: $SCHEDULE_CRON"; exit 1 ;;
+            esac
+          else
+            slot="$(python - <<'PY'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          times = [(8,0),(9,30),(11,0),(12,30),(14,0),(15,30),(17,0),(18,30),(20,0),(21,30)]
+          now = datetime.now(ZoneInfo("America/Sao_Paulo"))
+          current = now.hour * 60 + now.minute
+          print(min(range(10), key=lambda i: abs(current - (times[i][0] * 60 + times[i][1]))) + 1)
+          PY
+          )"
+          fi
+          echo "date=$run_date" >> "$GITHUB_OUTPUT"
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "Shopee schedule: $run_date slot $slot"
+      - name: Validate required feed and YouTube secrets
+        if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
+        run: |
+          set -euo pipefail
+          for name in SHOPEE_FEED_CRON_SECRET YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET; do
+            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
+          done
+          if [ -z "$YOUTUBE_REFRESH_TOKEN_SHOPEE" ]; then
+            echo "Missing dedicated OAuth refresh token: YOUTUBE_REFRESH_TOKEN_SHOPEE"; exit 1
+          fi
+      - name: Fetch real products from Shopee Affiliate API feed
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SHOPEE_FEED_CRON_SECRET" ]; then
+            echo "Missing SHOPEE_FEED_CRON_SECRET; the job remains disabled until configured."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 60 \
+            "$SHOPEE_FEED_URL?slot=$RUN_SLOT" \
+            -H "Authorization: Bearer $SHOPEE_FEED_CRON_SECRET" \
+            -H "Accept: application/json" \
+            -o "$RUNNER_TEMP/shopee-products.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          payload = json.loads(Path(os.environ["RUNNER_TEMP"] + "/shopee-products.json").read_text())
+          if payload.get("ok") is not True or payload.get("source") != "Shopee Affiliate API productOfferV2":
+              raise SystemExit("Shopee official product feed validation failed.")
+          products = payload.get("products") or []
+          if not products or any(not str(p.get("affiliate_url","")).startswith("https://") for p in products):
+              raise SystemExit("No real product with a valid affiliate URL was returned.")
+          print(f"Official Shopee feed validated: {len(products)} offers; keyword={payload.get('keyword')}")
+          PY
+      - name: Generate original product video, voiceover, subtitles and SEO
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          python video-automation/affiliate/generate_shopee_video.py \
+            --products-json "$RUNNER_TEMP/shopee-products.json" \
+            --date "$RUN_DATE" --slot "$RUN_SLOT"
+      - name: Validate MP4, thumbnail, subtitles and SEO package
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
+      - name: Publish publicly to Achadinhos na Internet
+        if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT"
