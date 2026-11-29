@@ -150,7 +150,7 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
                     "iiprop": "url|extmetadata", "iiurlwidth": 1000,
                     "format": "json", "origin": "*",
                 },
-                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search; contact: automation@example.com)"},
+                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search)"},
                 timeout=18,
             )
             response.raise_for_status()
