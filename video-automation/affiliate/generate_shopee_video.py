@@ -53,11 +53,11 @@ def clean_product_name(value: str) -> str:
     """Remove seller noise while preserving the product identity and real attributes."""
     name = unicodedata.normalize("NFKC", str(value or ""))
     # Remove parenthetical/bracketed seller notes, especially packaging disclaimers.
-    name = re.sub(r"\\([^)]{0,100}\\)|\\[[^]]{0,100}\\]|\\{[^}]{0,100}\\}", " ", name)
-    name = re.sub(r"(?i)\\b(?:frete\\s+gr[aá]tis| pronta\\s+entrega|envio\\s+imediato|promo[cç][aã]o|oferta\\s+imperd[ií]vel|original\\s+100%)\\b", " ", name)
+    name = re.sub(r"\([^)]{0,100}\)|\[[^]]{0,100}\]|\{[^}]{0,100}\}", " ", name)
+    name = re.sub(r"(?i)\b(?:frete\s+gr[aá]tis| pronta\s+entrega|envio\s+imediato|promo[cç][aã]o|oferta\s+imperd[ií]vel|original\s+100%)\b", " ", name)
     name = re.sub(r"[|•·]+", " ", name)
-    name = re.sub(r"\\s+[-–—:]\\s*$", "", name)
-    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
+    name = re.sub(r"\s+[-–—:]\s*$", "", name)
+    name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
     # Keep a sensible display title without inventing product details.
     return name[:180].strip() or "Produto Shopee"
 
