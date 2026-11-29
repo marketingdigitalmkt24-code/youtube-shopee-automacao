@@ -63,8 +63,8 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
         # Only remove a trailing seller fragment when at least two meaningful
         # seller tokens match the end of the product title and cover >=60% of
         # the seller name. This avoids deleting single-word product brands.
-        title_tokens = re.findall(r"[\\w]+", name.casefold(), flags=re.UNICODE)
-        seller_tokens = re.findall(r"[\\w]+", seller.casefold(), flags=re.UNICODE)
+        title_tokens = re.findall(r"[\w]+", name.casefold(), flags=re.UNICODE)
+        seller_tokens = re.findall(r"[\w]+", seller.casefold(), flags=re.UNICODE)
         if len(seller_tokens) >= 2 and title_tokens:
             matched = 0
             for count in range(min(len(title_tokens), len(seller_tokens)), 1, -1):
@@ -73,26 +73,26 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
                     break
             if matched >= 2 and matched / len(seller_tokens) >= 0.60:
                 name = re.sub(
-                    r"(?i)(?:\\s*[,;|–—-]\\s*|\\s+)" + r"[\\s,;|–—-]*".join(
-                        re.escape(token) for token in re.findall(r"[\\w]+", name, flags=re.UNICODE)[-matched:]
-                    ) + r"\\s*$",
+                    r"(?i)(?:\s*[,;|–—-]\s*|\s+)" + r"[\s,;|–—-]*".join(
+                        re.escape(token) for token in re.findall(r"[\w]+", name, flags=re.UNICODE)[-matched:]
+                    ) + r"\s*$",
                     "", name,
                 )
     # Remove seller-generated suffixes that describe kit contents/packaging rather than
     # the product itself, while keeping useful model, size, color and quantity details.
-    name = re.sub(r"\\((?=[^)]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^)]*\\)", " ", name, flags=re.IGNORECASE)
-    name = re.sub(r"\\[(?=[^]]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^]]*\\]", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\((?=[^)]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^)]*\)", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\[(?=[^]]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^]]*\]", " ", name, flags=re.IGNORECASE)
     name = re.sub(
-        r"(?i)\\s*[,;|–—-]\\s*(?=(?:kit(?:'|’)?s?\\s+(?:podem|pode)\\s+conter|"
-        r"podem\\s+conter|pode\\s+conter|itens?\\s+que\\s+podem\\s+conter|"
-        r"observa[cç][aã]o\\s*:|aten[cç][aã]o\\s*:|n[aã]o\\s+acompanha|"
-        r"nao\\s+acompanha|produto\\s+sortido|envio\\s+aleat[oó]rio)).*$",
+        r"(?i)\s*[,;|–—-]\s*(?=(?:kit(?:'|’)?s?\s+(?:podem|pode)\s+conter|"
+        r"podem\s+conter|pode\s+conter|itens?\s+que\s+podem\s+conter|"
+        r"observa[cç][aã]o\s*:|aten[cç][aã]o\s*:|n[aã]o\s+acompanha|"
+        r"nao\s+acompanha|produto\s+sortido|envio\s+aleat[oó]rio)).*$",
         "", name,
     )
-    name = re.sub(r"(?i)\\b(?:frete\\s+gr[aá]tis|pronta\\s+entrega|envio\\s+imediato|promo[cç][aã]o|oferta\\s+imperd[ií]vel|original\\s+100%)\\b", " ", name)
+    name = re.sub(r"(?i)\b(?:frete\s+gr[aá]tis|pronta\s+entrega|envio\s+imediato|promo[cç][aã]o|oferta\s+imperd[ií]vel|original\s+100%)\b", " ", name)
     name = re.sub(r"[|•·]+", " ", name)
-    name = re.sub(r"\\s+[-–—:]\\s*$", "", name)
-    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
+    name = re.sub(r"\s+[-–—:]\s*$", "", name)
+    name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
     return name[:180].strip() or "Produto Shopee"
 
 
