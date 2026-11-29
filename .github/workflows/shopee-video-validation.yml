@@ -1,0 +1,35 @@
+name: Shopee YouTube automation validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "video-automation/affiliate/**"
+      - "video-automation/tests/**"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install Python dependencies
+        run: python -m pip install -r video-automation/affiliate/requirements.txt
+      - name: Compile automation
+        run: python -m py_compile video-automation/affiliate/generate_shopee_video.py video-automation/affiliate/upload_youtube.py video-automation/affiliate/video_common.py
+      - name: Run regression tests
+        run: python -m unittest discover -s video-automation/tests -p 'test_shopee_youtube_automation.py' -v
