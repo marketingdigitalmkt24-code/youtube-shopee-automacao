@@ -137,8 +137,7 @@ jobs:
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
       - name: Validate YouTube OAuth and Shopee channel without publishing
         run: |
-          python video-automation/affiliate/upload_youtube.py \\
-            --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
+          python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Publish publicly to Achadinhos na Internet
         if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
         env:
