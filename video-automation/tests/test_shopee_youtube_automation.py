@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -22,9 +23,9 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
 
     def test_official_api_payload_uses_selected_keyword(self):
-        payload = feed.build_payload("cozinha")
-        self.assertIn('productOfferV2(keyword: "cozinha"', payload)
-        self.assertIn("offerLink", payload)
+        payload = json.loads(feed.build_payload("cozinha"))
+        self.assertIn('productOfferV2(keyword: "cozinha"', payload["query"])
+        self.assertIn("offerLink", payload["query"])
 
     def test_api_response_keeps_only_real_affiliate_offers(self):
         root = {"data": {"productOfferV2": {"nodes": [
