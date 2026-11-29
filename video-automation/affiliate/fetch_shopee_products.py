@@ -98,6 +98,16 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
                     continue
             response.raise_for_status()
             root = response.json()
+            # The Affiliate API occasionally returns a transient GraphQL "System Error".
+            # Retry that server-side condition just like HTTP 5xx/429 responses.
+            errors = root.get("errors") if isinstance(root, dict) else None
+            if errors:
+                messages = [str(item.get("message", "erro")) for item in errors]
+                message = " | ".join(messages)
+                if "system error" in message.lower() and attempt < 2:
+                    time.sleep(1.0 * (2 ** attempt))
+                    continue
+                raise RuntimeError("Shopee API recusou a consulta: " + message)
             products = normalize_products(root, keyword)
             if not products:
                 raise RuntimeError(f"A Shopee não retornou ofertas válidas para a busca: {keyword}")
