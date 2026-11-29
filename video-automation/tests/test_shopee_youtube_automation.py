@@ -45,6 +45,16 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertTrue(video.is_file())
             self.assertGreater(video.stat().st_size, 100_000)
 
+    def test_clean_product_name_removes_seller_kit_disclaimer(self):
+        self.assertEqual(
+            shopee.clean_product_name("Conjunto de relógio e joias, Kit's podem conter colar, pulseira, brincos e anel(NÃO ACOMPANHA C..."),
+            "Conjunto de relógio e joias",
+        )
+        self.assertEqual(
+            shopee.clean_product_name("Tênis esportivo masculino tamanho 42"),
+            "Tênis esportivo masculino tamanho 42",
+        )
+
     def test_safe_product_id(self):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
 
