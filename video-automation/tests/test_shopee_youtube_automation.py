@@ -4,8 +4,12 @@ import json
 import os
 import sys
 import unittest
+import subprocess
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "video-automation" / "affiliate"))
@@ -18,6 +22,28 @@ import upload_youtube
 class ShopeeYouTubeAutomationTests(unittest.TestCase):
     def test_money_formatting(self):
         self.assertEqual(shopee.money(1234.5), "R$ 1.234,50")
+
+    def test_storyboard_creates_and_renders_four_scene_product_video(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder)
+            product_image = output_dir / "product.jpg"
+            Image.new("RGB", (900, 900), (230, 230, 230)).save(product_image)
+            slides = shopee.make_story_slides(
+                "Produto de teste", "cozinha", product_image, [], output_dir,
+                "Pode trazer praticidade para a rotina."
+            )
+            self.assertEqual(len(slides), 4)
+            audio = output_dir / "silent.wav"
+            subprocess.run([
+                "ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                "-i", "anullsrc=r=44100:cl=stereo", "-t", "4", str(audio)
+            ], check=True)
+            subtitles = output_dir / "voice.srt"
+            shopee.build_srt("Conheça o produto. Link na descrição.", 4.0, subtitles)
+            video = output_dir / "story.mp4"
+            shopee.render_story_video(slides, audio, subtitles, video, 4.0)
+            self.assertTrue(video.is_file())
+            self.assertGreater(video.stat().st_size, 100_000)
 
     def test_safe_product_id(self):
         self.assertEqual(shopee.safe_id("123/45?"), "123-45-")
