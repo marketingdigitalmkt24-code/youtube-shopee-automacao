@@ -62,8 +62,6 @@ jobs:
           python video-automation/affiliate/fetch_shopee_products.py \
             --slot 1 --output "$RUNNER_TEMP/shopee-products.json"
       - name: Generate real video, voiceover, licensed images, subtitles and SEO
-        env:
-          RUN_DATE: ${{ steps.schedule.outputs.date }}
         run: |
           set -euo pipefail
           run_date="$(TZ=America/Sao_Paulo date +%F)"
