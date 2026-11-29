@@ -342,7 +342,8 @@ def main():
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
-        "original_product_name": original_name,\n        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
+        "original_product_name": original_name,
+        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
