@@ -46,7 +46,7 @@ jobs:
       YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
-      YOUTUBE_CHANNEL_HANDLE_SHOPEE: Achadinhos_na_internet-k7l
+      YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
       YOUTUBE_PUBLIC_PUBLISH_APPROVED: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public) }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
       GITHUB_TOKEN: ${{ github.token }}
@@ -138,7 +138,7 @@ jobs:
       - name: Validate YouTube OAuth and Shopee channel without publishing
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
-      - name: Publish publicly to Achadinhos na Internet
+      - name: Publish publicly to Shopee YouTube channel
         if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
