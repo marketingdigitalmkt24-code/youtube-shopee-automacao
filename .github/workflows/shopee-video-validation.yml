@@ -45,6 +45,7 @@ jobs:
       SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
       SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
