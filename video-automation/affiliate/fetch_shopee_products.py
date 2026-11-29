@@ -114,7 +114,7 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
             return products
         except (requests.RequestException, ValueError, RuntimeError) as error:
             last_error = error
-            if attempt < 2 and isinstance(error, requests.RequestException):
+            if attempt < 4 and isinstance(error, requests.RequestException):
                 time.sleep(0.8 * (2 ** attempt))
                 continue
             raise
