@@ -55,25 +55,44 @@ def words(value: str) -> set[str]:
 
 
 
-def clean_product_name(value: str) -> str:
-    """Remove seller noise while preserving the product identity and real attributes."""
+def clean_product_name(value: str, shop_name: str = "") -> str:
+    """Remove seller noise, including a recognizable seller-name suffix."""
     name = unicodedata.normalize("NFKC", str(value or ""))
+    seller = unicodedata.normalize("NFKC", str(shop_name or "")).strip()
+    if seller:
+        # Only remove a trailing seller fragment when at least two meaningful
+        # seller tokens match the end of the product title and cover >=60% of
+        # the seller name. This avoids deleting single-word product brands.
+        title_tokens = re.findall(r"[\\w]+", name.casefold(), flags=re.UNICODE)
+        seller_tokens = re.findall(r"[\\w]+", seller.casefold(), flags=re.UNICODE)
+        if len(seller_tokens) >= 2 and title_tokens:
+            matched = 0
+            for count in range(min(len(title_tokens), len(seller_tokens)), 1, -1):
+                if title_tokens[-count:] == seller_tokens[:count]:
+                    matched = count
+                    break
+            if matched >= 2 and matched / len(seller_tokens) >= 0.60:
+                name = re.sub(
+                    r"(?i)(?:\\s*[,;|–—-]\\s*|\\s+)" + r"[\\s,;|–—-]*".join(
+                        re.escape(token) for token in re.findall(r"[\\w]+", name, flags=re.UNICODE)[-matched:]
+                    ) + r"\\s*$",
+                    "", name,
+                )
     # Remove seller-generated suffixes that describe kit contents/packaging rather than
     # the product itself, while keeping useful model, size, color and quantity details.
-    name = re.sub(r"\((?=[^)]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^)]*\)", " ", name, flags=re.IGNORECASE)
-    name = re.sub(r"\[(?=[^]]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^]]*\]", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\\((?=[^)]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^)]*\\)", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\\[(?=[^]]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^]]*\\]", " ", name, flags=re.IGNORECASE)
     name = re.sub(
-        r"(?i)\s*[,;|–—-]\s*(?=(?:kit(?:'|’)?s?\s+(?:podem|pode)\s+conter|"
-        r"podem\s+conter|pode\s+conter|itens?\s+que\s+podem\s+conter|"
-        r"observa[cç][aã]o\s*:|aten[cç][aã]o\s*:|n[aã]o\s+acompanha|"
-        r"nao\s+acompanha|produto\s+sortido|envio\s+aleat[oó]rio)).*$",
+        r"(?i)\\s*[,;|–—-]\\s*(?=(?:kit(?:'|’)?s?\\s+(?:podem|pode)\\s+conter|"
+        r"podem\\s+conter|pode\\s+conter|itens?\\s+que\\s+podem\\s+conter|"
+        r"observa[cç][aã]o\\s*:|aten[cç][aã]o\\s*:|n[aã]o\\s+acompanha|"
+        r"nao\\s+acompanha|produto\\s+sortido|envio\\s+aleat[oó]rio)).*$",
         "", name,
     )
-    name = re.sub(r"(?i)\b(?:frete\s+gr[aá]tis|pronta\s+entrega|envio\s+imediato|promo[cç][aã]o|oferta\s+imperd[ií]vel|original\s+100%)\b", " ", name)
+    name = re.sub(r"(?i)\\b(?:frete\\s+gr[aá]tis|pronta\\s+entrega|envio\\s+imediato|promo[cç][aã]o|oferta\\s+imperd[ií]vel|original\\s+100%)\\b", " ", name)
     name = re.sub(r"[|•·]+", " ", name)
-    name = re.sub(r"\s+[-–—:]\s*$", "", name)
-    name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
-    # Keep a sensible display title without inventing product details.
+    name = re.sub(r"\\s+[-–—:]\\s*$", "", name)
+    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
     return name[:180].strip() or "Produto Shopee"
 
 
@@ -85,31 +104,76 @@ def hashtag(value: str) -> str:
 
 
 def search_similar_images(product_name: str, official_image: Path, output_dir: Path) -> list[dict]:
-    """Find optional, licensed related visuals; the official listing image stays primary."""
+    """Find licensed product-related visuals from Wikimedia Commons and Openverse."""
     product_words = words(product_name)
-    # Broad-to-specific queries work better than submitting a long seller-generated title.
     normalized_query = unicodedata.normalize("NFKD", product_name.lower())
     normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))
     tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
-    queries = list(dict.fromkeys([" ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:])]))
+    queries = list(dict.fromkeys([
+        " ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:]),
+        " ".join(tokens[:2]), " ".join(tokens[-2:]),
+    ]))
     results_by_url = {}
+
+    # Openverse: only CC0, CC-BY and CC-BY-SA results are eligible.
     for query in [q for q in queries if q]:
         try:
             response = requests.get(
                 OPENVERSE_API,
-                params={"q": query, "license": "cc0,by,by-sa", "page_size": 20},
-                headers={"User-Agent": "ShopeeVideoAutomation/1.1 (licensed product visual search)"},
+                params={"q": query, "license": "cc0,by,by-sa", "page_size": 30},
+                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search)"},
                 timeout=18,
             )
             response.raise_for_status()
             for item in response.json().get("results", []):
+                item = dict(item)
+                item["_source"] = "Openverse"
                 key = str(item.get("foreign_landing_url") or item.get("url") or "")
                 if key:
                     results_by_url[key] = item
         except (requests.RequestException, ValueError, TypeError):
             continue
+
+    # Wikimedia Commons public API. Filter metadata strictly; never use NC or ND.
+    for query in [q for q in queries[:4] if q]:
+        try:
+            response = requests.get(
+                "https://commons.wikimedia.org/w/api.php",
+                params={
+                    "action": "query", "generator": "search", "gsrsearch": query,
+                    "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo",
+                    "iiprop": "url|extmetadata", "iiurlwidth": 1000,
+                    "format": "json", "origin": "*",
+                },
+                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search; contact: automation@example.com)"},
+                timeout=18,
+            )
+            response.raise_for_status()
+            pages = (response.json().get("query") or {}).get("pages") or {}
+            for page in pages.values():
+                info = (page.get("imageinfo") or [{}])[0]
+                metadata = info.get("extmetadata") or {}
+                license_code = str((metadata.get("LicenseShortName") or {}).get("value") or "").strip()
+                license_lower = license_code.lower()
+                if not any(code in license_lower for code in ("cc0", "cc by", "cc-by")):
+                    continue
+                if any(blocked in license_lower for blocked in ("nc", "nd", "noncommercial", "noderivatives")):
+                    continue
+                image_url = str(info.get("thumburl") or info.get("url") or "")
+                page_url = str(page.get("canonicalurl") or ("https://commons.wikimedia.org/wiki/" + quote(page.get("title", "").replace(" ", "_"))))
+                title = str(page.get("title") or "").replace("File:", "")
+                artist = str((metadata.get("Artist") or {}).get("value") or "autor não informado")
+                if image_url.startswith("https://") and page_url.startswith("https://"):
+                    results_by_url[page_url] = {
+                        "title": title, "creator": artist, "license": license_code,
+                        "thumbnail": image_url, "url": image_url,
+                        "foreign_landing_url": page_url, "_source": "Wikimedia Commons",
+                    }
+        except (requests.RequestException, ValueError, TypeError):
+            continue
+
     if not results_by_url:
-        print("OPENVERSE_SEARCH_EMPTY: nenhuma imagem licenciada retornada; usando imagem oficial.")
+        print("LICENSED_IMAGE_SEARCH_EMPTY: nenhuma imagem licenciada retornada; usando imagem oficial.")
         return []
 
     ranked = []
@@ -118,13 +182,15 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
         license_code = str(item.get("license") or "").lower()
         image_url = str(item.get("thumbnail") or item.get("url") or "")
         landing = str(item.get("foreign_landing_url") or "")
-        if license_code not in {"cc0", "by", "by-sa"}:
+        if license_code not in {"cc0", "by", "by-sa"} and not (
+            "cc0" in license_code or "cc by" in license_code or "cc-by" in license_code
+        ):
+            continue
+        if any(blocked in license_code for blocked in ("nc", "nd", "noncommercial", "noderivatives")):
             continue
         if not image_url.startswith("https://") or not landing.startswith("https://"):
             continue
         overlap = len(product_words & words(title))
-        # A generic image can be useful as a supplementary illustration, but require
-        # at least one meaningful product keyword and never replace the official photo.
         if overlap < 1:
             continue
         ranked.append((overlap, item))
@@ -152,10 +218,11 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
                 "creator": str(item.get("creator") or "autor não informado"),
                 "license": str(item.get("license") or "").upper(),
                 "url": str(item.get("foreign_landing_url") or ""),
+                "source": str(item.get("_source") or "Openverse"),
             })
         except (requests.RequestException, OSError, ValueError):
             target.unlink(missing_ok=True)
-    print(f"SIMILAR_IMAGES_FOUND: {len(downloaded)} imagem(ns) Creative Commons; queries={len(queries)}.")
+    print(f"LICENSED_IMAGES_USED: {len(downloaded)} | sources=Openverse,Wikimedia Commons | queries={len(queries)}")
     return downloaded
 
 
@@ -341,7 +408,7 @@ def main():
         check.verify()
 
     original_name = str(product["name"]).strip()
-    name = clean_product_name(original_name)
+    name = clean_product_name(original_name, str(product.get("shop_name") or ""))
     keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
     similar_images = search_similar_images(name, image_path, day)
 
