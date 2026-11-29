@@ -40,9 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SHOPEE_FEED_URL: ${{ vars.SHOPEE_FEED_URL }}
       SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
-      SHOPEE_FEED_CRON_SECRET: ${{ secrets.SHOPEE_FEED_CRON_SECRET }}
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
       YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
@@ -106,38 +106,20 @@ jobs:
         if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
         run: |
           set -euo pipefail
-          for name in SHOPEE_FEED_CRON_SECRET YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET; do
+          for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
             if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
           done
-          if [ -z "$YOUTUBE_REFRESH_TOKEN_SHOPEE" ]; then
-            echo "Missing dedicated OAuth refresh token: YOUTUBE_REFRESH_TOKEN_SHOPEE"; exit 1
+          if [ "$YOUTUBE_PUBLIC_PUBLISH_APPROVED" = "true" ]; then
+            for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
+              if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
+            done
           fi
-      - name: Fetch real products from Shopee Affiliate API feed
+      - name: Fetch real products directly from official Shopee Affiliate API
         env:
-          RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
         run: |
-          set -euo pipefail
-          if [ -z "$SHOPEE_FEED_CRON_SECRET" ]; then
-            echo "Missing SHOPEE_FEED_CRON_SECRET; the job remains disabled until configured."
-            exit 1
-          fi
-          curl --fail --silent --show-error --max-time 60 \
-            "$SHOPEE_FEED_URL?slot=$RUN_SLOT" \
-            -H "Authorization: Bearer $SHOPEE_FEED_CRON_SECRET" \
-            -H "Accept: application/json" \
-            -o "$RUNNER_TEMP/shopee-products.json"
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          payload = json.loads(Path(os.environ["RUNNER_TEMP"] + "/shopee-products.json").read_text())
-          if payload.get("ok") is not True or payload.get("source") != "Shopee Affiliate API productOfferV2":
-              raise SystemExit("Shopee official product feed validation failed.")
-          products = payload.get("products") or []
-          if not products or any(not str(p.get("affiliate_url","")).startswith("https://") for p in products):
-              raise SystemExit("No real product with a valid affiliate URL was returned.")
-          print(f"Official Shopee feed validated: {len(products)} offers; keyword={payload.get('keyword')}")
-          PY
+          python video-automation/affiliate/fetch_shopee_products.py \\
+            --slot "$RUN_SLOT" --output "$RUNNER_TEMP/shopee-products.json"
       - name: Generate original product video, voiceover, subtitles and SEO
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
