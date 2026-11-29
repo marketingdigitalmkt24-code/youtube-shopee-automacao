@@ -58,9 +58,17 @@ def words(value: str) -> set[str]:
 def clean_product_name(value: str) -> str:
     """Remove seller noise while preserving the product identity and real attributes."""
     name = unicodedata.normalize("NFKC", str(value or ""))
-    # Remove packaging/seller disclaimers but preserve useful variants such as quantity or size.
+    # Remove seller-generated suffixes that describe kit contents/packaging rather than
+    # the product itself, while keeping useful model, size, color and quantity details.
     name = re.sub(r"\((?=[^)]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^)]*\)", " ", name, flags=re.IGNORECASE)
     name = re.sub(r"\[(?=[^]]*(?:não acompanha|nao acompanha|não incluso|nao incluso|sem caixa|caixa não inclusa|caixa nao inclusa))[^]]*\]", " ", name, flags=re.IGNORECASE)
+    name = re.sub(
+        r"(?i)\s*[,;|–—-]\s*(?=(?:kit(?:'|’)?s?\s+(?:podem|pode)\s+conter|"
+        r"podem\s+conter|pode\s+conter|itens?\s+que\s+podem\s+conter|"
+        r"observa[cç][aã]o\s*:|aten[cç][aã]o\s*:|n[aã]o\s+acompanha|"
+        r"nao\s+acompanha|produto\s+sortido|envio\s+aleat[oó]rio)).*$",
+        "", name,
+    )
     name = re.sub(r"(?i)\b(?:frete\s+gr[aá]tis|pronta\s+entrega|envio\s+imediato|promo[cç][aã]o|oferta\s+imperd[ií]vel|original\s+100%)\b", " ", name)
     name = re.sub(r"[|•·]+", " ", name)
     name = re.sub(r"\s+[-–—:]\s*$", "", name)
