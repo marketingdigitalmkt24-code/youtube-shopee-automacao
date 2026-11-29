@@ -73,7 +73,7 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
     """Find optional, licensed related visuals; the official listing image stays primary."""
     product_words = words(product_name)
     # Broad-to-specific queries work better than submitting a long seller-generated title.
-    tokens = [w for w in re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD", product_name.lower())) if len(w) >= 3]
+    normalized_query = unicodedata.normalize("NFKD", product_name.lower())\n    normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))\n    tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
     queries = list(dict.fromkeys([" ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:])]))
     results_by_url = {}
     for query in [q for q in queries if q]:
