@@ -13,6 +13,7 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
+from googleapiclient.errors import HttpError
 
 from video_common import release_marker_exists, upload_release_marker
 
@@ -104,6 +105,7 @@ def main():
     parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--check-channel", action="store_true", help="Validate OAuth and expected YouTube channel without uploading")
+    parser.add_argument("--register-existing-video-id", help="Register a video already uploaded to YouTube, without uploading it again")
     args = parser.parse_args()
     if args.check_channel:
         youtube = youtube_client(args.channel)
@@ -131,6 +133,34 @@ def main():
     prefix = "product" if args.channel == "shopee" else "topic"
     marker_name = f"{args.date}-slot-{args.slot:02d}-{prefix}-{content_id}.json"
     print(f"READY: {video.name} | {metadata['title']} | duration={duration:.1f}s", flush=True)
+
+    if args.register_existing_video_id:
+        youtube = youtube_client(args.channel)
+        channel_id = expected_channel_id(youtube, args.channel)
+        existing = youtube.videos().list(
+            part="snippet,status", id=args.register_existing_video_id
+        ).execute().get("items", [])
+        if not existing:
+            raise RuntimeError("O ID informado não foi encontrado no YouTube.")
+        item = existing[0]
+        if item.get("snippet", {}).get("channelId") != channel_id:
+            raise RuntimeError("O vídeo informado não pertence ao canal configurado; ledger não alterado.")
+        if item.get("status", {}).get("privacyStatus") != "public":
+            raise RuntimeError("O vídeo existente não está público; ledger não alterado.")
+        marker = {
+            "channel": args.channel,
+            "channel_id": channel_id,
+            "video_id": args.register_existing_video_id,
+            "date": args.date,
+            "slot": args.slot,
+            "content_id": content_id,
+            "title": item.get("snippet", {}).get("title", metadata["title"]),
+            "privacy_status": "public",
+            "marker_name": marker_name,
+        }
+        upload_release_marker(args.channel, args.date, marker_name, marker)
+        print(f"YOUTUBE_EXISTING_UPLOAD_REGISTERED: https://www.youtube.com/watch?v={args.register_existing_video_id}", flush=True)
+        return 0
 
     if args.dry_run:
         print("DRY_RUN_OK: vídeo, SEO, thumbnail e legendas validados; nenhum upload executado.")
@@ -166,10 +196,20 @@ def main():
     video_id = response.get("id")
     if not video_id:
         raise RuntimeError("O YouTube não retornou o ID do vídeo enviado.")
-    youtube.thumbnails().set(
-        videoId=video_id,
-        media_body=MediaFileUpload(str(metadata["thumbnail"]), mimetype="image/jpeg"),
-    ).execute()
+    thumbnail_ok = True
+    try:
+        youtube.thumbnails().set(
+            videoId=video_id,
+            media_body=MediaFileUpload(str(metadata["thumbnail"]), mimetype="image/jpeg"),
+        ).execute()
+    except HttpError as error:
+        thumbnail_ok = False
+        print(
+            "YOUTUBE_THUMBNAIL_WARNING: vídeo publicado, mas o YouTube recusou a thumbnail personalizada. "
+            "Verifique a elegibilidade de recursos do canal no YouTube Studio. "
+            f"Detalhe: {error}",
+            flush=True,
+        )
     marker = {
         "channel": args.channel,
         "channel_id": channel_id,
@@ -183,6 +223,8 @@ def main():
     }
     upload_release_marker(args.channel, args.date, marker_name, marker)
     print(f"YOUTUBE_PUBLIC_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
+    if not thumbnail_ok:
+        print("YOUTUBE_PUBLISHED_WITHOUT_CUSTOM_THUMBNAIL: publicação concluída e protegida contra duplicidade.", flush=True)
     return 0
 
 
