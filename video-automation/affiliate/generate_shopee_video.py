@@ -73,7 +73,9 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
     """Find optional, licensed related visuals; the official listing image stays primary."""
     product_words = words(product_name)
     # Broad-to-specific queries work better than submitting a long seller-generated title.
-    normalized_query = unicodedata.normalize("NFKD", product_name.lower())\n    normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))\n    tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
+    normalized_query = unicodedata.normalize("NFKD", product_name.lower())
+    normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))
+    tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
     queries = list(dict.fromkeys([" ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:])]))
     results_by_url = {}
     for query in [q for q in queries if q]:
@@ -213,6 +215,74 @@ def make_scene(product_name: str, image_path: Path, similar_images: list[dict], 
     image.save(output, "JPEG", quality=94, optimize=True)
 
 
+
+def make_story_slides(product_name: str, keyword: str, image_path: Path, similar_images: list[dict], output_dir: Path, benefit: str) -> list[Path]:
+    """Create a short product-story storyboard using the official listing image."""
+    slides = []
+    scenes = [
+        ("CONHEÇA O PRODUTO", product_name, "Veja os detalhes deste achadinho."),
+        ("POR QUE PODE SER ÚTIL?", benefit, f"Categoria: {keyword}"),
+        ("OBSERVE OS DETALHES", "Confira medidas, material, recursos e o que acompanha o produto no anúncio.", "Consulte as informações atualizadas na Shopee."),
+        ("GOSTOU? VEJA NA SHOPEE", "Link para comprar na descrição", "Curta o vídeo e inscreva-se no canal!"),
+    ]
+    for index, (eyebrow, headline, subline) in enumerate(scenes):
+        canvas = gradient_background((15 + index * 3, 22, 35), (48, 35 + index * 2, 43))
+        draw = ImageDraw.Draw(canvas)
+        draw.rounded_rectangle((64, 70, 880, 1010), radius=34, fill=(13, 19, 30), outline=(255, 255, 255), width=3)
+        draw.text((112, 135), eyebrow, font=get_font(34, True), fill=(255, 177, 82))
+        headline_font = get_font(54 if len(headline) < 55 else 43, True)
+        draw_wrapped(draw, headline, 112, 240, headline_font, (255, 255, 255), 690, 18, 7)
+        draw_wrapped(draw, subline, 112, 810, get_font(30, False), (220, 228, 238), 690, 12, 3)
+
+        visual_path = image_path
+        if index == 2 and similar_images:
+            visual_path = Path(similar_images[0]["path"])
+        elif index == 3 and len(similar_images) > 1:
+            visual_path = Path(similar_images[1]["path"])
+        with Image.open(visual_path) as source:
+            source = source.convert("RGB")
+            source.thumbnail((900, 850), Image.Resampling.LANCZOS)
+            card = Image.new("RGB", (920, 880), (248, 248, 248))
+            card.paste(source, ((920 - source.width) // 2, (880 - source.height) // 2))
+        canvas.paste(card, (930, 100))
+        draw = ImageDraw.Draw(canvas)
+        draw.rounded_rectangle((920, 90, 1860, 990), radius=30, outline=(255, 255, 255), width=5)
+        slide = output_dir / f"story-slide-{index + 1}.jpg"
+        canvas.save(slide, "JPEG", quality=93, optimize=True)
+        slides.append(slide)
+    return slides
+
+
+def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float):
+    """Render a four-scene slideshow with narration and synchronized subtitles."""
+    concat_file = output.with_suffix(".slides.txt")
+    segment = max(3.0, duration / max(1, len(slides)))
+    rows = []
+    for slide in slides:
+        safe_path = str(slide.resolve()).replace("'", "'\\''")
+        rows.extend([f"file '{safe_path}'", f"duration {segment:.3f}"])
+    safe_last = str(slides[-1].resolve()).replace("'", "'\\''")
+    rows.append(f"file '{safe_last}'")
+    concat_file.write_text("\n".join(rows), encoding="utf-8")
+    subtitle_path = str(subtitles.resolve()).replace(":", "\\:")
+    vf = (
+        "scale=1920:1080:force_original_aspect_ratio=decrease,"
+        "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,"
+        f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=22,"
+        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=3,"
+        "Shadow=1,Alignment=2,MarginV=58'"
+    )
+    import subprocess
+    subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+        "-i", str(audio), "-vf", vf, "-t", f"{duration:.3f}", "-shortest",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output),
+    ], check=True)
+    if not output.is_file() or output.stat().st_size < 100_000:
+        raise RuntimeError("O vídeo de apresentação está ausente ou abaixo do tamanho mínimo.")
+
+
 async def make_audio(text: str, path: Path):
     await edge_tts.Communicate(text, VOICE, rate="+3%").save(str(path))
 
@@ -255,20 +325,43 @@ def main():
             raise RuntimeError("A imagem do produto possui resolução insuficiente.")
         check.verify()
 
-    name = str(product["name"]).strip()
+    original_name = str(product["name"]).strip()
+    name = clean_product_name(original_name)
     keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
     similar_images = search_similar_images(name, image_path, day)
 
-    # No price, sales count or shop name is spoken or displayed.
+    highlights = {
+        "casa e decoração": "Uma opção para compor os ambientes e deixar a casa com a sua cara.",
+        "cozinha": "Pode trazer praticidade para a rotina e as tarefas da cozinha.",
+        "organização": "Pode ajudar a manter objetos e espaços mais organizados.",
+        "eletrônicos": "Confira recursos, conexões e compatibilidade para escolher com segurança.",
+        "beleza": "Confira composição, modo de uso e indicação diretamente no anúncio.",
+        "acessórios": "Um detalhe para complementar o visual e o seu estilo.",
+        "pet": "Confira medidas e indicação para o porte e as necessidades do seu pet.",
+        "ferramentas": "Pode apoiar tarefas do dia a dia; confira especificações e uso indicado.",
+        "moda": "Confira medidas, material e caimento nas informações do anúncio.",
+        "utilidades domésticas": "Pode facilitar pequenas tarefas e trazer praticidade para casa.",
+    }
+    benefit = highlights.get(keyword.lower(), "Veja como este produto pode se encaixar na sua rotina.")
+    rating = product.get("rating")
+    rating_line = ""
+    try:
+        rating_value = float(rating)
+        if 0 < rating_value <= 5:
+            rating_line = f"A avaliação informada no anúncio é de {rating_value:.1f} de 5 estrelas. "
+    except (TypeError, ValueError):
+        pass
+
     narration = (
-        f"{name}. "
-        f"Veja este produto encontrado na Shopee, na categoria {keyword}. "
-        "Confira as fotos, os detalhes, as avaliações do vendedor, o frete e a disponibilidade diretamente no anúncio. "
-        "O link para consultar o produto está na descrição deste vídeo. "
-        "Podemos receber uma comissão por compras feitas pelo link de afiliado, sem custo adicional para você."
+        f"Conheça: {name}. "
+        f"Este produto aparece na categoria {keyword}. {benefit} "
+        "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
+        f"{rating_line}"
+        "Para ver todos os detalhes e comprar, acesse o link que está na descrição deste vídeo. "
+        "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos. "
+        "Este é um link de afiliado e podemos receber uma comissão, sem custo adicional para você."
     )
 
-    # Keep the YouTube title strictly equal to the product name.
     title = name[:100]
 
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
@@ -320,6 +413,7 @@ def main():
     tags = list(dict.fromkeys(tag.strip() for tag in tag_candidates if tag.strip()))[:20]
 
     scene = day / f"{stem}-scene.jpg"
+    story_slides = make_story_slides(name, keyword, image_path, similar_images, day, benefit)
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
@@ -333,7 +427,7 @@ def main():
     )
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
-    render_video(scene, audio, subtitles, video)
+    render_story_video(story_slides, audio, subtitles, video, duration)
     make_product_thumbnail(scene, name, thumbnail)
 
     metadata = {
