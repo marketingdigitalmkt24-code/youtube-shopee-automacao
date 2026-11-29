@@ -129,6 +129,24 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertEqual(post.call_count, 3)
         self.assertEqual(products[0]["item_id"], "123")
 
+    def test_shopee_retries_repeated_system_errors_with_backoff(self):
+        valid = {"data": {"productOfferV2": {"nodes": [
+            {"itemId": "456", "productName": "Produto teste", "imageUrl": "https://img.example/b.jpg",
+             "offerLink": "https://shopee.com.br/offer2", "productLink": "https://shopee.com.br/product2"}
+        ]}}}
+        transient = {"errors": [{"message": "error [10000]: System Error"}]}
+        responses = [transient, transient, transient, transient, valid]
+        response = type("Response", (), {
+            "status_code": 200,
+            "raise_for_status": lambda self: None,
+            "json": lambda self: responses.pop(0),
+        })()
+        with patch.object(feed.requests, "post", return_value=response) as post, patch.object(feed.time, "sleep") as sleep:
+            products = feed.fetch_products("cozinha", "app-id", "app-secret")
+        self.assertEqual(post.call_count, 5)
+        self.assertEqual(sleep.call_count, 4)
+        self.assertEqual(products[0]["item_id"], "456")
+
     def test_shopee_requires_its_dedicated_oauth_token(self):
         with patch.dict(os.environ, {
             "YOUTUBE_CLIENT_ID": "client-id",
