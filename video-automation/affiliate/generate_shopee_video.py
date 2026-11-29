@@ -48,6 +48,20 @@ def words(value: str) -> set[str]:
     }}
 
 
+
+def clean_product_name(value: str) -> str:
+    """Remove seller noise while preserving the product identity and real attributes."""
+    name = unicodedata.normalize("NFKC", str(value or ""))
+    # Remove parenthetical/bracketed seller notes, especially packaging disclaimers.
+    name = re.sub(r"\\([^)]{0,100}\\)|\\[[^]]{0,100}\\]|\\{[^}]{0,100}\\}", " ", name)
+    name = re.sub(r"(?i)\\b(?:frete\\s+gr[aá]tis| pronta\\s+entrega|envio\\s+imediato|promo[cç][aã]o|oferta\\s+imperd[ií]vel|original\\s+100%)\\b", " ", name)
+    name = re.sub(r"[|•·]+", " ", name)
+    name = re.sub(r"\\s+[-–—:]\\s*$", "", name)
+    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
+    # Keep a sensible display title without inventing product details.
+    return name[:180].strip() or "Produto Shopee"
+
+
 def hashtag(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value)
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -56,25 +70,34 @@ def hashtag(value: str) -> str:
 
 
 def search_similar_images(product_name: str, official_image: Path, output_dir: Path) -> list[dict]:
-    """Find optional Creative Commons visuals; official Shopee image always remains primary."""
-    try:
-        response = requests.get(
-            OPENVERSE_API,
-            params={"q": product_name[:120], "license": "cc0,by,by-sa", "page_size": 12},
-            headers={"User-Agent": "ShopeeVideoAutomation/1.0 (product visual search)"},
-            timeout=18,
-        )
-        response.raise_for_status()
-        results = response.json().get("results", [])
-    except (requests.RequestException, ValueError, TypeError):
-        print("OPENVERSE_SEARCH_SKIPPED: pesquisa de imagens indisponível; usando imagem oficial.")
+    """Find optional, licensed related visuals; the official listing image stays primary."""
+    product_words = words(product_name)
+    # Broad-to-specific queries work better than submitting a long seller-generated title.
+    tokens = [w for w in re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD", product_name.lower())) if len(w) >= 3]
+    queries = list(dict.fromkeys([" ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:])]))
+    results_by_url = {}
+    for query in [q for q in queries if q]:
+        try:
+            response = requests.get(
+                OPENVERSE_API,
+                params={"q": query, "license": "cc0,by,by-sa", "page_size": 20},
+                headers={"User-Agent": "ShopeeVideoAutomation/1.1 (licensed product visual search)"},
+                timeout=18,
+            )
+            response.raise_for_status()
+            for item in response.json().get("results", []):
+                key = str(item.get("foreign_landing_url") or item.get("url") or "")
+                if key:
+                    results_by_url[key] = item
+        except (requests.RequestException, ValueError, TypeError):
+            continue
+    if not results_by_url:
+        print("OPENVERSE_SEARCH_EMPTY: nenhuma imagem licenciada retornada; usando imagem oficial.")
         return []
 
-    product_words = words(product_name)
     ranked = []
-    for item in results:
+    for item in results_by_url.values():
         title = str(item.get("title") or "")
-        creator = str(item.get("creator") or "")
         license_code = str(item.get("license") or "").lower()
         image_url = str(item.get("thumbnail") or item.get("url") or "")
         landing = str(item.get("foreign_landing_url") or "")
@@ -83,6 +106,8 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
         if not image_url.startswith("https://") or not landing.startswith("https://"):
             continue
         overlap = len(product_words & words(title))
+        # A generic image can be useful as a supplementary illustration, but require
+        # at least one meaningful product keyword and never replace the official photo.
         if overlap < 1:
             continue
         ranked.append((overlap, item))
@@ -93,9 +118,8 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
         target = output_dir / f"similar-{index}.jpg"
         try:
             image_response = requests.get(
-                item["thumbnail"] if str(item.get("thumbnail", "")).startswith("https://") else item["url"],
-                headers={"User-Agent": "Mozilla/5.0"},
-                timeout=18,
+                item.get("thumbnail") if str(item.get("thumbnail", "")).startswith("https://") else item.get("url"),
+                headers={"User-Agent": "Mozilla/5.0"}, timeout=18,
             )
             image_response.raise_for_status()
             if not image_response.headers.get("Content-Type", "").lower().startswith("image/"):
@@ -107,16 +131,14 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
                     continue
                 check.verify()
             downloaded.append({
-                "path": str(target),
-                "title": str(item.get("title") or "Imagem relacionada"),
+                "path": str(target), "title": str(item.get("title") or "Imagem relacionada"),
                 "creator": str(item.get("creator") or "autor não informado"),
                 "license": str(item.get("license") or "").upper(),
                 "url": str(item.get("foreign_landing_url") or ""),
             })
         except (requests.RequestException, OSError, ValueError):
             target.unlink(missing_ok=True)
-            continue
-    print(f"SIMILAR_IMAGES_FOUND: {len(downloaded)} imagem(ns) Creative Commons.")
+    print(f"SIMILAR_IMAGES_FOUND: {len(downloaded)} imagem(ns) Creative Commons; queries={len(queries)}.")
     return downloaded
 
 
@@ -320,7 +342,7 @@ def main():
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
-        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
+        "original_product_name": original_name,\n        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
