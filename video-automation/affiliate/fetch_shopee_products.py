@@ -81,7 +81,7 @@ def normalize_products(root: dict, keyword: str) -> list[dict]:
 def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
     payload = build_payload(keyword)
     last_error = None
-    for attempt in range(3):
+    for attempt in range(5):
         timestamp = int(time.time())
         headers = {
             "Content-Type": "application/json",
@@ -93,7 +93,7 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
         try:
             response = requests.post(ENDPOINT, data=payload.encode("utf-8"), headers=headers, timeout=20)
             if response.status_code == 429 or response.status_code >= 500:
-                if attempt < 2:
+                if attempt < 4:
                     time.sleep(0.8 * (2 ** attempt))
                     continue
             response.raise_for_status()
@@ -104,7 +104,7 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
             if errors:
                 messages = [str(item.get("message", "erro")) for item in errors]
                 message = " | ".join(messages)
-                if "system error" in message.lower() and attempt < 2:
+                if "system error" in message.lower() and attempt < 4:
                     time.sleep(1.0 * (2 ** attempt))
                     continue
                 raise RuntimeError("Shopee API recusou a consulta: " + message)
