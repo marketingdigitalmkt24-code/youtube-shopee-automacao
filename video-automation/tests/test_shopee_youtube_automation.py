@@ -45,6 +45,16 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             "pet",
         )
 
+    def test_primary_product_keyword_is_spoken_and_in_seo_title(self):
+        name = "Air Fryer Digital 5 Litros"
+        keyword = "air fryer"
+        intro = shopee.build_product_keyword_intro(name, keyword)
+        title = shopee.build_product_seo_title(name, keyword)
+        self.assertIn(keyword, intro.casefold())
+        self.assertIn(name, intro)
+        self.assertTrue(title.casefold().endswith(" | " + keyword))
+        self.assertLessEqual(len(title), 100)
+
     def test_money_formatting(self):
         self.assertEqual(shopee.money(1234.5), "R$ 1.234,50")
 
