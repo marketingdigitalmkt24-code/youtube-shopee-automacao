@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: "Horário de 1 a 10; vazio = usar o primeiro horário"
+        description: "Horário de 1 a 10; vazio = usar a agenda fixa de São Paulo"
         required: false
         type: choice
         options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
@@ -73,17 +73,22 @@ jobs:
               slot = 1
               should_publish = True
           else:
-              # 36 half-hour candidates from 06:00 through 23:30.
-              # Rotate the daily starting point by 30 minutes each calendar day.
-              offset = run_date.toordinal() % 36
-              candidates = sorted({(offset + round(i * 36 / 10)) % 36 for i in range(20)})
+              # Fixed publishing schedule agreed for the Achadinhos channel (São Paulo).
+              # GitHub scheduled events can start late, so accept runs up to 29 minutes
+              # after a slot; the upload ledger prevents duplicate publication.
+              publish_times = [
+                  (8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
+                  (15, 30), (17, 0), (18, 30), (20, 0), (21, 30),
+              ]
               minute_of_day = now.hour * 60 + now.minute
-              candidate = (minute_of_day - 360) // 30
-              aligned = minute_of_day >= 360 and minute_of_day <= 1410 and now.minute in (0, 30)
-              should_publish = aligned and candidate in candidates
-              slot = candidates.index(candidate) + 1 if should_publish else 0
-              times = [f"{6 + index // 2:02d}:{'30' if index % 2 else '00'}" for index in candidates]
-              print("Rotating publish times today: " + ", ".join(times))
+              matching = [
+                  index for index, (hour, minute) in enumerate(publish_times)
+                  if 0 <= minute_of_day - (hour * 60 + minute) <= 29
+              ]
+              should_publish = len(matching) == 1
+              slot = matching[0] + 1 if should_publish else 0
+              times = [f"{hour:02d}:{minute:02d}" for hour, minute in publish_times]
+              print("Fixed São Paulo publishing times: " + ", ".join(times))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"date={run_date.isoformat()}\n")
               output.write(f"slot={slot}\n")
