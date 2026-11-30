@@ -23,6 +23,16 @@ SCOPES = [
 ]
 
 
+def validate_spoken_keyword(subtitles: Path, metadata: dict) -> None:
+    keyword = str(metadata.get("primary_keyword") or "").strip()
+    spoken = str(metadata.get("spoken_keyword") or "").strip()
+    if not keyword or spoken.casefold() != keyword.casefold():
+        raise RuntimeError("Palavra-chave principal ausente ou diferente da palavra-chave planejada para a narração.")
+    subtitle_text = subtitles.read_text(encoding="utf-8").casefold()
+    if keyword.casefold() not in subtitle_text:
+        raise RuntimeError(f"A palavra-chave principal não aparece na legenda/narração: {keyword}")
+
+
 def validate_video(video: Path, metadata: dict):
     thumbnail = Path(metadata["thumbnail"])
     subtitles = Path(metadata["subtitles"])
@@ -32,6 +42,7 @@ def validate_video(video: Path, metadata: dict):
         raise RuntimeError("Thumbnail ausente ou inválida.")
     if not subtitles.is_file() or subtitles.stat().st_size < 20:
         raise RuntimeError("Legendas SRT ausentes ou vazias.")
+    validate_spoken_keyword(subtitles, metadata)
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
          "format=duration:stream=codec_type,codec_name,width,height",
