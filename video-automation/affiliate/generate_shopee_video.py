@@ -470,6 +470,8 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
     vf = (
         "scale=1920:1080:force_original_aspect_ratio=decrease,"
         "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,"
+        "zoompan=z='1.0+0.035*sin(on/150)':x='iw/2-(iw/zoom/2)':"
+        "y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,"
         f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=22,"
         "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=3,"
         "Shadow=1,Alignment=2,MarginV=58'"
