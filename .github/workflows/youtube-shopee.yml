@@ -4,7 +4,7 @@ on:
   schedule:
     # Verifica a cada 30 minutos; publica apenas nos 10 horários rotativos
     # calculados para o dia no fuso America/Sao_Paulo.
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       slot:
