@@ -414,3 +414,4 @@ if __name__ == "__main__":
     unittest.main()
 
 # One-time controlled end-to-end publication test trigger.
+# Re-trigger controlled public end-to-end test after workflow guard fix.
