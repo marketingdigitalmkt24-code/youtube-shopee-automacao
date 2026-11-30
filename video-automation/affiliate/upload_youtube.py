@@ -104,6 +104,7 @@ def main():
     parser.add_argument("--date", required=True)
     parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--privacy-status", choices=("private", "public"), default=None, help="YouTube visibility for this upload")
     parser.add_argument("--check-channel", action="store_true", help="Validate OAuth and expected YouTube channel without uploading")
     parser.add_argument("--register-existing-video-id", help="Register a video already uploaded to YouTube, without uploading it again")
     args = parser.parse_args()
@@ -160,7 +161,7 @@ def main():
             "slot": args.slot,
             "content_id": content_id,
             "title": item.get("snippet", {}).get("title", metadata["title"]),
-            "privacy_status": "public",
+            "privacy_status": privacy_status,
             "marker_name": marker_name,
         }
         upload_release_marker(args.channel, args.date, marker_name, marker)
@@ -170,7 +171,10 @@ def main():
     if args.dry_run:
         print("DRY_RUN_OK: vídeo, SEO, thumbnail e legendas validados; nenhum upload executado.")
         return 0
-    if os.getenv("YOUTUBE_PUBLIC_PUBLISH_APPROVED", "").lower() != "true":
+    privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
+    if privacy_status not in {"private", "public"}:
+        raise RuntimeError("Visibilidade de upload inválida.")
+    if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
         raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
 
     if release_marker_exists(args.channel, args.date, marker_name):
@@ -190,7 +194,7 @@ def main():
                 "tags": metadata["tags"][:20],
             },
             "status": {
-                "privacyStatus": "public",
+                "privacyStatus": privacy_status,
                 "selfDeclaredMadeForKids": False,
             },
         },
@@ -227,7 +231,7 @@ def main():
         "marker_name": marker_name,
     }
     upload_release_marker(args.channel, args.date, marker_name, marker)
-    print(f"YOUTUBE_PUBLIC_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
+    print(f"YOUTUBE_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
     if not thumbnail_ok:
         print("YOUTUBE_PUBLISHED_WITHOUT_CUSTOM_THUMBNAIL: publicação concluída e protegida contra duplicidade.", flush=True)
     return 0
