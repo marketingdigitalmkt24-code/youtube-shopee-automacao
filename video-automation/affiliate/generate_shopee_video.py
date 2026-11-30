@@ -60,7 +60,7 @@ def image_match_words(value: str) -> set[str]:
     generic = {
         "kit", "kits", "unidade", "unidades", "unit", "units", "peca", "pecas",
         "piece", "pieces", "pack", "set", "produto", "produtos", "product",
-        "products", "original", "novo", "nova", "new", "oferta", "promocao",
+        "products", "original", "novo", "nova", "new", "oferta", "promocao", "ate", "até",
         "shopee", "item", "items", "pcs", "unid",
     }
     return {token for token in words(value) if not token.isdigit() and token not in generic}
