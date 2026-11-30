@@ -575,6 +575,18 @@ async def make_audio(text: str, path: Path):
     await edge_tts.Communicate(text, VOICE, rate="+3%").save(str(path))
 
 
+def build_product_seo_title(name: str, keyword: str) -> str:
+    """Keep the exact product/category search phrase in the title without losing the product identity."""
+    name = str(name).strip()
+    keyword = str(keyword).strip()
+    if not keyword:
+        return name[:100]
+    suffix = f" | {keyword}"
+    if len(suffix) >= 100:
+        suffix = f" | {keyword[:90].rstrip()}"
+    return f"{name[:100 - len(suffix)].rstrip()}{suffix}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--products-json", type=Path, required=True)
@@ -659,7 +671,7 @@ def main():
 
     trending_topic = str(product.get("trending_topic") or "").strip()
     narration = (
-        f"Conheça: {name}. "
+        f"Na categoria {keyword}, conheça: {name}. "
         f"{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
@@ -667,7 +679,7 @@ def main():
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
 
-    title = name[:100]
+    title = build_product_seo_title(name, keyword)
 
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
     if not site_url:
