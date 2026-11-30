@@ -243,14 +243,14 @@ def discovery_mode_for_slot(slot: int) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
+    parser.add_argument("--slot", type=int, choices=range(1, 12), required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     app_id = os.getenv("SHOPEE_APP_ID", "").strip()
     app_secret = os.getenv("SHOPEE_APP_SECRET", "").strip()
     if not app_id or not app_secret:
         raise RuntimeError("Configure os secrets SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
-    keyword = KEYWORDS[args.slot - 1]
+    keyword = KEYWORDS[(args.slot - 1) % len(KEYWORDS)]
     selected_mode = discovery_mode_for_slot(args.slot)
     checked_trends = []
     if selected_mode == "google_trends":
