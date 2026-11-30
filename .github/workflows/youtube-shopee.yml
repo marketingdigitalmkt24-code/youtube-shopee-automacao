@@ -92,9 +92,9 @@ jobs:
               times = [f"{6 + index // 2:02d}:{'30' if index % 2 else '00'}" for index in candidates]
               print("Rotating publish times today: " + ", ".join(times))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"date={run_date.isoformat()}\\n")
-              output.write(f"slot={slot}\\n")
-              output.write(f"should_publish={'true' if should_publish else 'false'}\\n")
+              output.write(f"date={run_date.isoformat()}\n")
+              output.write(f"slot={slot}\n")
+              output.write(f"should_publish={'true' if should_publish else 'false'}\n")
           print(f"São Paulo: {now:%Y-%m-%d %H:%M}; slot={slot}; publish={should_publish}")
           PY
       - name: Validate required feed and YouTube secrets
@@ -136,8 +136,7 @@ jobs:
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Upload test as private or scheduled video as public
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
