@@ -1,3 +1,4 @@
 One-time guarded test marker for 2026-11-30 19:45 America/Sao_Paulo.
 Retry after workflow syntax correction.
 Retry with listType:0 in productOfferV2.
+Enable global-offer fallback if Shopee rejects keyword search.
