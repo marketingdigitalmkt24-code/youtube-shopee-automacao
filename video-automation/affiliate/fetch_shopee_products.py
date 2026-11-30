@@ -23,6 +23,16 @@ KEYWORDS = [
     "ferramentas",
     "moda",
     "utilidades domésticas",
+    "celulares e acessórios",
+    "informática",
+    "áudio e vídeo",
+    "esportes e lazer",
+    "brinquedos",
+    "bebês e crianças",
+    "papelaria",
+    "automotivo",
+    "jardinagem",
+    "saúde e cuidados pessoais",
 ]
 
 
@@ -223,7 +233,7 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
+    parser.add_argument("--slot", type=int, choices=range(1, 21), required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     app_id = os.getenv("SHOPEE_APP_ID", "").strip()
