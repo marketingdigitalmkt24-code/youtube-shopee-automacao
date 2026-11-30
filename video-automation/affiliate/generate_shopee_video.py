@@ -140,13 +140,19 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
     tokens = re.findall(r"[a-z0-9]+", normalized)
     # Seller titles often append the author's full name to book titles.
     if "autor" in tokens or "isbn" in tokens or "editora" in tokens or "livro" in tokens or "livros" in tokens:
-        prefix = re.split(r"(?i)\\b(?:autor|isbn|editora)\\b", name, maxsplit=1)[0].strip(" -–—|,.;:/")
-        prefix_tokens = [
-            word for word in prefix.split()
-            if unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode("ascii")
-            not in {"de", "do", "da", "dos", "das", "e", "a", "o", "com", "para", "em"}
-        ]
-        core = " ".join(prefix_tokens[:2])
+        prefix = re.split(r"(?i)\b(?:autor|isbn|editora)\b", name, maxsplit=1)[0].strip(" -–—|,.;:/")
+        stop_words = {"de", "do", "da", "dos", "das", "e", "a", "o", "com", "para", "em"}
+        prefix_words = prefix.split()
+        core_words = []
+        significant = 0
+        for word in prefix_words:
+            core_words.append(word)
+            normalized_word = unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode("ascii")
+            if normalized_word not in stop_words:
+                significant += 1
+            if significant >= 2:
+                break
+        core = " ".join(core_words)
         return ("Livro " + core)[:max_chars].strip() if core else "Livro"
     # Put the actual product identity first when sellers bury it after generic SEO filler.
     if "lupa" in tokens and ("celular" in tokens or "tela" in tokens):
