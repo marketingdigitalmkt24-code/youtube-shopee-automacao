@@ -34,7 +34,10 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         for hour, minute in shopee.SCHEDULE[:10]:
             self.assertRegex(workflow, rf"\({hour},\s*{minute}\)")
         self.assertNotRegex(workflow, r"\(16,\s*30\)")
-        self.assertEqual(workflow.count('    - cron: "'), 10)
+        self.assertEqual(workflow.count('    - cron: "'), 11)
+        self.assertIn('cron: "45 22 30 11 *"', workflow)
+        self.assertIn('SCHEDULE_CRON', workflow)
+        self.assertIn('2026-11-30', workflow)
         self.assertIn("  schedule:", workflow)
         self.assertNotIn("  schedule:", dispatcher)
         self.assertIn("accept runs up to 60 minutes", workflow)
