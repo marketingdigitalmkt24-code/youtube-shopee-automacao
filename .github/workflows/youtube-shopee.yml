@@ -4,9 +4,7 @@ on:
   schedule:
     # Verifica a cada cinco minutos para recuperar slots quando o GitHub atrasar eventos.
     # Publica nos 11 horários fixos de São Paulo; ledger bloqueia duplicidades.
-    - cron: "*/5 * * * *"
-    # Teste único em 30/11/2026 às 17:50 America/Sao_Paulo (20:50 UTC); remover após execução.
-    - cron: "50 20 30 11 *"
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
     inputs:
       slot:
