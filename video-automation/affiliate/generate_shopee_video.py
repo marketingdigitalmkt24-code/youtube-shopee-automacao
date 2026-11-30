@@ -480,7 +480,7 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
         elif len(available_gallery) == 1 and index == 3 and len(similar_images) > 1:
             visual_path = Path(similar_images[1]["path"])
         if index == 2 and len(available_gallery) > 1:
-            # A three-panel product detail board: actual gallery photos when
+            # A four-panel product detail board: actual gallery photos when
             # available, otherwise three honest crops from the same source.
             panel_width, panel_height, gap = 440, 420, 16
             start_x, start_y = 950, 120
