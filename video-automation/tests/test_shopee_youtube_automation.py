@@ -32,7 +32,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         dispatcher = (ROOT / ".github" / "workflows" / "shopee-schedule-dispatcher.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "3 11 * * *"', workflow)
         for hour, minute in shopee.SCHEDULE:
-            self.assertIn(f"({hour},{minute})", workflow)
+            self.assertRegex(workflow, rf"\({hour},\s*{minute}\)")
         self.assertIn("  schedule:", workflow)
         self.assertNotIn("  schedule:", dispatcher)
         self.assertIn("accept runs up to 60 minutes", workflow)
