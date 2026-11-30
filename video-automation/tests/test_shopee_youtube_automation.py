@@ -310,6 +310,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         payload = json.loads(feed.build_payload("cozinha"))
         self.assertIn('productOfferV2(keyword: "cozinha"', payload["query"])
         self.assertIn("offerLink", payload["query"])
+        self.assertIn("listType: 0", payload["query"])
 
     def test_publication_discovery_cycles_trends_best_selling_and_recent(self):
         self.assertEqual(
