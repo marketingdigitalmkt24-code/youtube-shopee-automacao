@@ -126,7 +126,7 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
 
 
 
-def build_display_product_name(value: str, max_chars: int = 52) -> str:
+def build_display_product_name(value: str, max_chars: int = 42) -> str:
     """Create a short human-readable product label, not a copy of the seller's SEO title."""
     name = unicodedata.normalize("NFKC", str(value or "")).strip()
     name = re.sub(
@@ -138,6 +138,16 @@ def build_display_product_name(value: str, max_chars: int = 52) -> str:
     normalized = unicodedata.normalize("NFKD", name.lower())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
     tokens = re.findall(r"[a-z0-9]+", normalized)
+    # Seller titles often append the author's full name to book titles.
+    if "autor" in tokens or "isbn" in tokens or "editora" in tokens or "livro" in tokens or "livros" in tokens:
+        prefix = re.split(r"(?i)\\b(?:autor|isbn|editora)\\b", name, maxsplit=1)[0].strip(" -–—|,.;:/")
+        prefix_tokens = [
+            word for word in prefix.split()
+            if unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode("ascii")
+            not in {"de", "do", "da", "dos", "das", "e", "a", "o", "com", "para", "em"}
+        ]
+        core = " ".join(prefix_tokens[:2])
+        return ("Livro " + core)[:max_chars].strip() if core else "Livro"
     # Put the actual product identity first when sellers bury it after generic SEO filler.
     if "lupa" in tokens and ("celular" in tokens or "tela" in tokens):
         return "Lupa 3D para Tela de Celular" if "3d" in tokens else "Lupa para Tela de Celular"
@@ -167,7 +177,20 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
     }
     if tokens & kitchen_terms:
         return "cozinha"
-    return source_keyword
+    book_terms = {"livro", "livros", "autor", "editora", "isbn", "brochura", "encadernado"}
+    if tokens & book_terms:
+        return "papelaria"
+    phone_terms = {"celular", "smartphone", "iphone", "samsung", "xiaomi", "lupa", "carregador", "cabo", "tablet"}
+    if tokens & phone_terms:
+        return "celulares e acessórios"
+    allowed_categories = {
+        "casa e decoração", "cozinha", "organização", "eletrônicos", "beleza",
+        "acessórios", "pet", "ferramentas", "moda", "utilidades domésticas",
+        "celulares e acessórios", "informática", "áudio e vídeo", "esportes e lazer",
+        "brinquedos", "bebês e crianças", "papelaria", "automotivo", "jardinagem",
+        "saúde e cuidados pessoais",
+    }
+    return source_keyword if source_keyword.casefold() in allowed_categories else "achadinhos shopee"
 
 
 def hashtag(value: str) -> str:
@@ -811,7 +834,7 @@ def main():
         description_parts.extend(["", "CRÉDITOS DAS IMAGENS COMPLEMENTARES:", *credits])
 
     relevant_hashtags = []
-    for candidate in [hashtag(name), hashtag(keyword), "#Shopee", "#Achadinhos"]:
+    for candidate in [hashtag(display_name), hashtag(keyword), "#Shopee", "#Achadinhos"]:
         if candidate and candidate.lower() not in {value.lower() for value in relevant_hashtags}:
             relevant_hashtags.append(candidate)
     description_parts.extend(["", " ".join(relevant_hashtags[:5])])
