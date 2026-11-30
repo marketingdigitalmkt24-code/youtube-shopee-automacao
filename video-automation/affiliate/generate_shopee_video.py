@@ -353,6 +353,29 @@ def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Pat
     return gallery
 
 
+def create_product_visual_variants(primary_image: Path, output_dir: Path) -> list[Path]:
+    """Create honest visual crops from the one official photo when no gallery exists.
+
+    These are framing variations of the same source image, not represented as
+    additional product photos or different product angles.
+    """
+    variants = [primary_image]
+    with Image.open(primary_image) as source:
+        image = source.convert("RGB")
+        width, height = image.size
+        for index, scale in enumerate((0.90, 0.80, 0.70), start=2):
+            crop_width = max(200, int(width * scale))
+            crop_height = max(200, int(height * scale))
+            left = max(0, (width - crop_width) // 2)
+            top = max(0, (height - crop_height) // 2)
+            crop = image.crop((left, top, left + crop_width, top + crop_height))
+            target = output_dir / f"product-visual-crop-{index}.jpg"
+            crop.save(target, "JPEG", quality=95, optimize=True)
+            variants.append(target)
+    print(f"PRODUCT_VISUAL_VARIANTS: {len(variants)} | source_photos={1}")
+    return variants
+
+
 def make_product_thumbnail(scene: Path, product_name: str, output: Path):
     with Image.open(scene) as source:
         image = source.convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
@@ -545,6 +568,9 @@ def main():
     gallery_images = fetch_product_gallery_images(
         str(product.get("product_url") or ""), item_id, day, image_path, max_images=8
     )
+    visual_images = gallery_images
+    if len(gallery_images) == 1:
+        visual_images = create_product_visual_variants(image_path, day)
     similar_images = search_similar_images(name, image_path, day)
 
     highlights = {
@@ -632,7 +658,7 @@ def main():
 
     scene = day / f"{stem}-scene.jpg"
     story_slides = make_story_slides(
-        name, keyword, image_path, similar_images, day, benefit, gallery_images=gallery_images
+        name, keyword, image_path, similar_images, day, benefit, gallery_images=visual_images
     )
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
@@ -659,6 +685,8 @@ def main():
         "original_product_name": original_name,
         "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "product_gallery_images_used": len(gallery_images),
+        "product_visual_variants_used": len(visual_images),
+        "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -666,6 +694,8 @@ def main():
     print(f"SEO_TITLE: {title}")
     print(f"SEO_TAGS: {', '.join(tags)}")
     print(f"SIMILAR_IMAGES_USED: {len(similar_images)}")
+    print(f"PRODUCT_GALLERY_PHOTOS_USED: {len(gallery_images)}")
+    print(f"PRODUCT_VISUAL_VARIANTS_USED: {len(visual_images)}")
     print(f"PRODUCT_SOURCE: {feed['source']} | product_id={item_id} | slot={slot}")
 
 
