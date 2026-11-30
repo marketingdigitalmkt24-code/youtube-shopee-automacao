@@ -84,11 +84,28 @@ def trend_tokens(value: str) -> set[str]:
     import unicodedata
     normalized = unicodedata.normalize("NFKD", str(value or "").lower())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
-    stop = {"com", "para", "por", "uma", "mais", "como", "que", "the", "and", "vs", "x"}
-    return {word for word in re.findall(r"[a-z0-9]{3,}", normalized) if word not in stop and not word.isdigit()}
+    # Remove dates, months, generic news connectors and numeric-only tokens.
+    stop = {
+        "com", "para", "por", "uma", "mais", "como", "que", "the", "and", "vs", "x",
+        "janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
+        "agosto", "setembro", "outubro", "novembro", "dezembro", "hoje", "ontem",
+        "amanha", "dia", "dias", "ano", "anos", "jogo", "jogos",
+    }
+    return {
+        word for word in re.findall(r"[a-z0-9]{3,}", normalized)
+        if word not in stop and not word.isdigit()
+    }
 
 
-def fetch_google_trends(country: str = "BR", limit: int = 5) -> list[str]:
+# Single-token trends are accepted only when they unambiguously identify a
+# purchasable product or brand; generic news/date fragments are rejected.
+SINGLE_PRODUCT_TRENDS = {
+    "iphone", "ipad", "airfryer", "kindle", "playstation", "xbox",
+    "xiaomi", "motorola", "samsung", "galaxy", "notebook",
+}
+
+
+def fetch_google_trends(country: str = "BR", limit: int = 10) -> list[str]:
     """Read Google's public Trending Now RSS feed without paid API access."""
     import xml.etree.ElementTree as ET
     response = requests.get(
@@ -101,29 +118,42 @@ def fetch_google_trends(country: str = "BR", limit: int = 5) -> list[str]:
     topics, seen = [], set()
     for item in root.findall(".//item"):
         title = (item.findtext("title") or "").strip()
-        if not title or title.casefold() in seen or not trend_tokens(title):
+        tokens = trend_tokens(title)
+        if not title or title.casefold() in seen or not tokens:
+            continue
+        # Keep only product-searchable topics; reject event/date fragments.
+        if len(tokens) < 2 and not (tokens & SINGLE_PRODUCT_TRENDS):
             continue
         seen.add(title.casefold())
         topics.append(title)
-        if len(topics) >= max(1, limit * 3):
+        if len(topics) >= max(1, limit):
             break
     return topics
 
 
-def fetch_trending_products(app_id: str, app_secret: str, limit: int = 5) -> tuple[list[dict], list[str]]:
-    """Cross-check current Brazil trends against real Shopee affiliate offers."""
+def fetch_trending_products(app_id: str, app_secret: str, limit: int = 10) -> tuple[list[dict], list[str]]:
+    """Cross-check Brazil trends against Shopee offers using meaningful title matches."""
     topics = fetch_google_trends("BR", limit=limit)
     candidates, checked = [], []
     for topic in topics[:limit]:
+        topic_words = trend_tokens(topic)
+        if not topic_words:
+            continue
         checked.append(topic)
         try:
             offers = fetch_products(topic, app_id, app_secret)
         except (RuntimeError, requests.RequestException, ValueError):
             continue
-        topic_words = trend_tokens(topic)
         for product in offers:
-            overlap = topic_words & trend_tokens(product.get("name", ""))
-            if not overlap:
+            product_words = trend_tokens(product.get("name", ""))
+            overlap = topic_words & product_words
+            # Require every meaningful term for multiword trends. For a single
+            # product/brand token, require an explicit allowlisted exact token.
+            if len(topic_words) >= 2 and len(overlap) < 2:
+                continue
+            if len(topic_words) == 1 and not (overlap & SINGLE_PRODUCT_TRENDS):
+                continue
+            if len(overlap) != len(topic_words):
                 continue
             product["trending_topic"] = topic
             product["discovery_source"] = "Google Trends BR + Shopee Affiliate API"
@@ -141,6 +171,10 @@ def fetch_trending_products(app_id: str, app_secret: str, limit: int = 5) -> tup
     candidates.sort(key=lambda item: item.get("_trend_rank", (0, 0, 0)), reverse=True)
     for product in candidates:
         product.pop("_trend_rank", None)
+    print(
+        "GOOGLE_TRENDS_CHECK: "
+        f"topics_checked={len(checked)} matching_affiliate_products={len(candidates)}"
+    )
     return candidates, checked
 
 
@@ -197,7 +231,7 @@ def main() -> None:
     if not app_id or not app_secret:
         raise RuntimeError("Configure os secrets SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
     keyword = KEYWORDS[args.slot - 1]
-    products, checked_trends = fetch_trending_products(app_id, app_secret, limit=5)
+    products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
     discovery_mode = "google_trends_crosschecked" if products else "shopee_category_fallback"
     if not products:
         print("GOOGLE_TRENDS_NO_MATCH: usando a busca por categoria da Shopee como fallback.")
