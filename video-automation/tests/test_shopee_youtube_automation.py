@@ -20,13 +20,13 @@ import upload_youtube
 
 
 class ShopeeYouTubeAutomationTests(unittest.TestCase):
-    def test_ten_daily_slots_and_product_categories_are_configured(self):
-        self.assertGreaterEqual(len(feed.KEYWORDS), 10)
-        self.assertEqual(len(shopee.SCHEDULE), 10)
+    def test_eleven_daily_slots_and_product_categories_are_configured(self):
+        self.assertGreaterEqual(len(feed.KEYWORDS), 11)
+        self.assertEqual(len(shopee.SCHEDULE), 11)
         self.assertEqual(
             shopee.SCHEDULE,
             [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
-             (15, 30), (17, 0), (18, 30), (20, 0), (21, 30)],
+             (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30)],
         )
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "*/5 * * * *"', workflow)
@@ -35,7 +35,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertIn("accept runs up to 29 minutes", workflow)
         self.assertIn("should_publish", workflow)
         uploader = (ROOT / "video-automation" / "affiliate" / "upload_youtube.py").read_text(encoding="utf-8")
-        self.assertIn("choices=range(1, 11)", uploader)
+        self.assertIn("choices=range(1, 12)", uploader)
         self.assertIn("def verify_uploaded_video(", uploader)
         self.assertIn("YOUTUBE_UPLOAD_VERIFIED:", uploader)
         self.assertIn("videos().list", uploader)
