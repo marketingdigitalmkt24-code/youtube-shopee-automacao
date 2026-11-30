@@ -1,6 +1,18 @@
 name: YouTube — Achadinhos Shopee
 
 on:
+  schedule:
+    - cron: "3 11 * * *"
+    - cron: "33 12 * * *"
+    - cron: "3 14 * * *"
+    - cron: "33 15 * * *"
+    - cron: "3 17 * * *"
+    - cron: "33 18 * * *"
+    - cron: "33 19 * * *"
+    - cron: "3 20 * * *"
+    - cron: "33 21 * * *"
+    - cron: "3 23 * * *"
+    - cron: "33 0 * * *"
   workflow_dispatch:
     inputs:
       slot:
