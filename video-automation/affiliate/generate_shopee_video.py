@@ -486,42 +486,24 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
         draw_wrapped(draw, subline, 112, 810, get_font(30, False), (220, 228, 238), 690, 12, 3)
 
         available_gallery = gallery_images or [image_path]
-        visual_path = available_gallery[index % len(available_gallery)]
-        # If the public listing exposes only its main photo, retain the previous
-        # licensed supplementary-image fallback for later scenes.
-        if len(available_gallery) == 1 and index == 2 and similar_images:
-            visual_path = Path(similar_images[0]["path"])
-        elif len(available_gallery) == 1 and index == 3 and len(similar_images) > 1:
-            visual_path = Path(similar_images[1]["path"])
-        if index == 2 and len(available_gallery) > 1:
-            # A four-panel product detail board: actual gallery photos when
-            # available, otherwise three honest crops from the same source.
-            panel_width, panel_height, gap = 440, 420, 16
-            start_x, start_y = 950, 120
-            for panel_index in range(4):
-                panel_path = available_gallery[panel_index % len(available_gallery)]
-                with Image.open(panel_path) as source:
-                    source = source.convert("RGB")
-                    source.thumbnail((panel_width - 16, panel_height - 16), Image.Resampling.LANCZOS)
-                    panel = Image.new("RGB", (panel_width, panel_height), (248, 248, 248))
-                    panel.paste(source, ((panel_width - source.width) // 2, (panel_height - source.height) // 2))
-                panel_x = start_x + (panel_index % 2) * (panel_width + gap)
-                panel_y = start_y + (panel_index // 2) * (panel_height + gap)
-                canvas.paste(panel, (panel_x, panel_y))
-                draw = ImageDraw.Draw(canvas)
-                draw.rounded_rectangle(
-                    (panel_x - 4, panel_y - 4, panel_x + panel_width + 4, panel_y + panel_height + 4),
-                    radius=20, outline=(255, 255, 255), width=4,
-                )
-        else:
-            with Image.open(visual_path) as source:
-                source = source.convert("RGB")
-                source.thumbnail((900, 850), Image.Resampling.LANCZOS)
-                card = Image.new("RGB", (920, 880), (248, 248, 248))
-                card.paste(source, ((920 - source.width) // 2, (880 - source.height) // 2))
-            canvas.paste(card, (930, 100))
+        # Reorder product panels in every scene to create visible movement.
+        if len(available_gallery) == 1:
+            available_gallery = create_product_visual_variants(image_path, output_dir)
+        layouts = [[0, 1, 2, 3], [2, 0, 3, 1], [1, 3, 0, 2], [3, 2, 1, 0]]
+        panel_width, panel_height, gap = 444, 420, 18
+        start_x, start_y = 944, 116
+        for panel_index, image_index in enumerate(layouts[index % len(layouts)]):
+            panel_path = available_gallery[image_index % len(available_gallery)]
+            with Image.open(panel_path) as source:
+                source = source.convert('RGB')
+                source.thumbnail((panel_width - 20, panel_height - 20), Image.Resampling.LANCZOS)
+                panel = Image.new('RGB', (panel_width, panel_height), (248, 248, 248))
+                panel.paste(source, ((panel_width - source.width) // 2, (panel_height - source.height) // 2))
+            panel_x = start_x + (panel_index % 2) * (panel_width + gap)
+            panel_y = start_y + (panel_index // 2) * (panel_height + gap)
+            canvas.paste(panel, (panel_x, panel_y))
             draw = ImageDraw.Draw(canvas)
-            draw.rounded_rectangle((920, 90, 1860, 990), radius=30, outline=(255, 255, 255), width=5)
+            draw.rounded_rectangle((panel_x - 4, panel_y - 4, panel_x + panel_width + 4, panel_y + panel_height + 4), radius=20, outline=(255, 255, 255), width=4)
         slide = output_dir / f"story-slide-{index + 1}.jpg"
         canvas.save(slide, "JPEG", quality=93, optimize=True)
         slides.append(slide)
@@ -543,8 +525,9 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
     vf = (
         "scale=1920:1080:force_original_aspect_ratio=decrease,"
         "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,"
-        "zoompan=z='1.0+0.035*sin(on/150)':x='iw/2-(iw/zoom/2)':"
-        "y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,"
+        "zoompan=z='1.0+0.045*sin(on/115)':"
+        "x='iw/2-(iw/zoom/2)+18*sin(on/95)':"
+        "y='ih/2-(ih/zoom/2)+12*cos(on/125)':d=1:s=1920x1080:fps=30,"
         f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=22,"
         "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=3,"
         "Shadow=1,Alignment=2,MarginV=58'"
