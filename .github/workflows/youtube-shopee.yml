@@ -51,7 +51,7 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
       YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
-      YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public) && 'public' || 'private' }}
+      YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public)) && 'public' || 'private' }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -113,11 +113,9 @@ jobs:
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
             if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
           done
-          if [ -n "${YOUTUBE_CLIENT_ID:-}" ] || [ -n "${YOUTUBE_CLIENT_SECRET:-}" ] || [ -n "${YOUTUBE_REFRESH_TOKEN_SHOPEE:-}" ]; then
-            for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
-              if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
-            done
-          fi
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
+            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
+          done
       - name: Fetch real products directly from official Shopee Affiliate API
         env:
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
