@@ -54,6 +54,26 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             "pet",
         )
 
+    def test_shopee_seo_title_uses_short_product_label_not_full_listing_name(self):
+        seller_title = "Amplificador De Imagem Da Tela Do Celular Lupa 3D 21,6CM*16,6CM*2,7CM"
+        display_name = shopee.build_display_product_name(seller_title)
+        title = shopee.build_product_seo_title(seller_title, "celulares e acessórios")
+        intro = shopee.build_product_keyword_intro(seller_title, "celulares e acessórios")
+        self.assertEqual(display_name, "Lupa 3D para Tela de Celular")
+        self.assertLessEqual(len(title), 80)
+        self.assertNotIn("21,6CM", title)
+        self.assertNotIn(seller_title, title)
+        self.assertNotIn(seller_title, intro)
+        self.assertIn(display_name, intro)
+
+    def test_shopee_product_display_name_removes_measurement_noise(self):
+        display_name = shopee.build_display_product_name(
+            "Organizador Multiuso de Cozinha 30cm x 20cm com 5 Divisórias"
+        )
+        self.assertNotIn("30cm", display_name.lower())
+        self.assertNotIn("20cm", display_name.lower())
+        self.assertLessEqual(len(display_name), 52)
+
     def test_primary_product_keyword_is_spoken_and_in_seo_title(self):
         name = "Air Fryer Digital 5 Litros"
         keyword = "air fryer"
