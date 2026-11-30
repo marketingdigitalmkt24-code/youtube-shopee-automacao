@@ -8,7 +8,6 @@ on:
     - cron: "33 15 * * *"
     - cron: "3 17 * * *"
     - cron: "33 18 * * *"
-    - cron: "33 19 * * *"
     - cron: "3 20 * * *"
     - cron: "33 21 * * *"
     - cron: "3 23 * * *"
@@ -83,7 +82,7 @@ jobs:
               # after a slot; the upload ledger prevents duplicate publication.
               publish_times = [
                   (8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
-                  (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30),
+                  (15, 30), (17, 0), (18, 30), (20, 0), (21, 30),
               ]
               minute_of_day = now.hour * 60 + now.minute
               matching = [
