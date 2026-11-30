@@ -1,6 +1,9 @@
 name: YouTube — Achadinhos Shopee
 
 on:
+  push:
+    paths:
+      - ".github/workflows/youtube-shopee.yml"
   schedule:
     # Horários locais de São Paulo: 08:00, 09:30, 11:00, 12:30, 14:00,
     # 15:30, 17:00, 18:30, 20:00 e 21:30 (UTC-3).
@@ -40,7 +43,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
