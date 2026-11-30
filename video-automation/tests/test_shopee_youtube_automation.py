@@ -58,7 +58,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
     def test_upload_requires_primary_keyword_in_spoken_subtitles(self):
         with tempfile.TemporaryDirectory() as directory:
             subtitles = Path(directory) / "voice.srt"
-            subtitles.write_text("1\\n00:00:00,000 --> 00:00:03,000\\nNa categoria air fryer, conheça o produto.\\n", encoding="utf-8")
+            subtitles.write_text("1\n00:00:00,000 --> 00:00:03,000\nNa categoria air fryer, conheça o produto.\n", encoding="utf-8")
             keyword = "air fryer"
             shopee.validate_spoken_keyword(subtitles, {"primary_keyword": keyword, "spoken_keyword": keyword})
             with self.assertRaisesRegex(RuntimeError, "não aparece na legenda"):
