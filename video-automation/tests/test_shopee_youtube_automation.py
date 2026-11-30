@@ -94,9 +94,15 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output_dir = Path(folder)
             product = output_dir / "product.jpg"
+            gallery = [output_dir / f"gallery-{index}.jpg" for index in range(2)]
             thumbnail = output_dir / "thumbnail.jpg"
             Image.new("RGB", (700, 700), (210, 90, 40)).save(product)
-            shopee.make_product_thumbnail(product, "Garrafa térmica inox", thumbnail)
+            Image.new("RGB", (700, 500), (40, 150, 90)).save(gallery[0])
+            Image.new("RGB", (500, 700), (60, 90, 190)).save(gallery[1])
+            shopee.make_product_thumbnail(
+                product, "Kit de tampas plásticas para alimentos", thumbnail,
+                product_visuals=gallery,
+            )
             with Image.open(thumbnail) as result:
                 self.assertEqual(result.size, (1280, 720))
                 self.assertEqual(result.format, "JPEG")
