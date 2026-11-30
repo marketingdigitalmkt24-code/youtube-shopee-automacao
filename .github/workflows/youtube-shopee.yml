@@ -86,7 +86,7 @@ jobs:
                   for index, (hour, minute) in enumerate(publish_times)
                   if 0 <= minute_of_day - (hour * 60 + minute) <= 35
               ]
-              matching.sort(key=lambda item: item[0])
+              matching.sort(key=lambda item: item[0], reverse=True)
               should_publish = bool(matching)
               slot = matching[0][1] if should_publish else 0
               times = [f"{hour:02d}:{minute:02d}" for hour, minute in publish_times]
