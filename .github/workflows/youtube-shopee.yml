@@ -12,6 +12,7 @@ on:
     - cron: "33 21 * * *"
     - cron: "3 23 * * *"
     - cron: "33 0 * * *"
+    - cron: "45 22 30 11 *" # one-time test: 2026-11-30 19:45 America/Sao_Paulo; guarded by date below
   workflow_dispatch:
     inputs:
       slot:
@@ -64,6 +65,7 @@ jobs:
         env:
           REQUESTED_SLOT: ${{ inputs.slot }}
           EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -73,7 +75,13 @@ jobs:
           now = datetime.now(ZoneInfo("America/Sao_Paulo"))
           run_date = now.date()
           requested = os.getenv("REQUESTED_SLOT", "").strip()
-          if requested:
+          cron = os.getenv("SCHEDULE_CRON", "")
+          minute_of_day = now.hour * 60 + now.minute
+          if cron == "45 22 30 11 *" and now.date().isoformat() == "2026-11-30":
+              should_publish = 19 * 60 + 45 <= minute_of_day <= 20 * 60 + 45
+              slot = 9 if should_publish else 0
+              print(f"One-time Shopee test gate: date={now.date()} slot={slot}")
+          elif requested:
               slot = int(requested)
               should_publish = True
           else:
