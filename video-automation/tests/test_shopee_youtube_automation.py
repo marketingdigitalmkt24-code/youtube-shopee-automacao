@@ -71,9 +71,10 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
     def test_shopee_book_listing_uses_short_book_title_and_paper_category(self):
         seller_title = "Simples e Complexos - Visão Espírita de Temas Diversos autor Alessandro Viana Vieira de Paula"
         self.assertEqual(shopee.build_display_product_name(seller_title), "Livro Simples e Complexos")
-        self.assertEqual(shopee.infer_product_category(seller_title, "alessandro vieira"), "papelaria")
+        keyword = shopee.infer_product_category(seller_title, "alessandro vieira")
+        self.assertEqual(keyword, "papelaria")
         self.assertEqual(
-            shopee.build_product_seo_title(seller_title, "alessandro vieira"),
+            shopee.build_product_seo_title(seller_title, keyword),
             "Livro Simples e Complexos | papelaria",
         )
 
