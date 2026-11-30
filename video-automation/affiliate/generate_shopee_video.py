@@ -675,7 +675,7 @@ def main():
 
     trending_topic = str(product.get("trending_topic") or "").strip()
     narration = (
-        "f{build_product_keyword_intro(name, keyword)} "
+        f"{build_product_keyword_intro(name, keyword)} "
         f"{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
