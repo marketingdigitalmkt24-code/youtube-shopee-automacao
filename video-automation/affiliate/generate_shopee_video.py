@@ -24,7 +24,7 @@ from video_common import (
     render_video, make_thumbnail, used_content_ids,
 )
 
-SCHEDULE = [(6, 0), (8, 0), (10, 0), (12, 0), (14, 0), (16, 0), (18, 0), (20, 0), (22, 0), (23, 30)]
+SCHEDULE = [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0), (15, 30), (17, 0), (18, 30), (20, 0), (21, 30)]
 OUT = Path("video-automation/output/affiliate/shopee")
 VOICE = os.getenv("AFFILIATE_TTS_VOICE", "pt-BR-AntonioNeural")
 OPENVERSE_API = "https://api.openverse.org/v1/images/"
