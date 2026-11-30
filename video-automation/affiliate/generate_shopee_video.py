@@ -489,11 +489,11 @@ def main():
     description_parts = [
         name,
         "",
+        "🛒🔥 COMPRE AQUI — LINK OFICIAL DE AFILIADO:",
+        f"👉 {affiliate_url}",
+        "",
         f"Conheça {name}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
-        "",
-        "LINK DO PRODUTO:",
-        affiliate_url,
     ]
     if site_url.startswith("https://"):
         description_parts.extend(["", "Mais achadinhos:", site_url])
