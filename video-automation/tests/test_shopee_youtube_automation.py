@@ -23,11 +23,16 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
     def test_ten_daily_slots_and_product_categories_are_configured(self):
         self.assertGreaterEqual(len(feed.KEYWORDS), 10)
         self.assertEqual(len(shopee.SCHEDULE), 10)
-        self.assertEqual(shopee.SCHEDULE[0], (6, 0))
-        self.assertEqual(shopee.SCHEDULE[-1], (23, 30))
+        self.assertEqual(
+            shopee.SCHEDULE,
+            [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
+             (15, 30), (17, 0), (18, 30), (20, 0), (21, 30)],
+        )
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "*/30 * * * *"', workflow)
-        self.assertIn("round(i * 36 / 10)", workflow)
+        for hour, minute in shopee.SCHEDULE:
+            self.assertIn(f"({hour}, {minute})", workflow)
+        self.assertIn("accept runs up to 29 minutes", workflow)
         self.assertIn("should_publish", workflow)
         uploader = (ROOT / "video-automation" / "affiliate" / "upload_youtube.py").read_text(encoding="utf-8")
         self.assertIn("choices=range(1, 11)", uploader)
