@@ -2,9 +2,9 @@ name: YouTube — Achadinhos Shopee
 
 on:
   schedule:
-    # Verifica em minutos deslocados para reduzir atrasos do agendador do GitHub.
+    # Verifica a cada cinco minutos para recuperar slots quando o GitHub atrasar eventos.
     # Publica nos 10 horários fixos de São Paulo; ledger bloqueia duplicidades.
-    - cron: "0,7,15,22,30,37,45,52 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       slot:
