@@ -1,10 +1,6 @@
 name: YouTube — Achadinhos Shopee
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "video-automation/tests/test_shopee_youtube_automation.py"
   schedule:
     # Verifica a cada cinco minutos para recuperar slots quando o GitHub atrasar eventos.
     # Publica nos 11 horários fixos de São Paulo; ledger bloqueia duplicidades.
@@ -35,7 +31,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -46,7 +42,7 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
       YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
-      YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_public)) && 'public' || 'private' }}
+      YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public)) && 'public' || 'private' }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -70,10 +66,7 @@ jobs:
           now = datetime.now(ZoneInfo("America/Sao_Paulo"))
           run_date = now.date()
           requested = os.getenv("REQUESTED_SLOT", "").strip()
-          if os.getenv("EVENT_NAME") == "push":
-              slot = 11
-              should_publish = True
-          elif requested:
+          if requested:
               slot = int(requested)
               should_publish = True
           else:
