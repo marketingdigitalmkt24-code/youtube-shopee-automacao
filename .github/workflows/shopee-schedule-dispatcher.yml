@@ -1,0 +1,71 @@
+name: Shopee scheduled publisher dispatcher
+
+on:
+  schedule:
+    - cron: "3 11 * * *"
+    - cron: "33 12 * * *"
+    - cron: "3 14 * * *"
+    - cron: "33 15 * * *"
+    - cron: "3 17 * * *"
+    - cron: "33 18 * * *"
+    - cron: "33 19 * * *"
+    - cron: "3 20 * * *"
+    - cron: "33 21 * * *"
+    - cron: "3 23 * * *"
+    - cron: "33 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: youtube-shopee-automacao-scheduled-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch-publisher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve the most recent due São Paulo slot
+        id: slot
+        env:
+          REQUESTED_SLOT: ${{ inputs.slot }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          requested = os.getenv("REQUESTED_SLOT", "").strip()
+          now = datetime.now(ZoneInfo("America/Sao_Paulo"))
+          times = [(8,0),(9,30),(11,0),(12,30),(14,0),(15,30),(16,30),(17,0),(18,30),(20,0),(21,30)]
+          if requested:
+              slot = int(requested)
+          else:
+              current = now.hour * 60 + now.minute
+              due = [(i + 1, hour * 60 + minute) for i, (hour, minute) in enumerate(times)
+                     if 0 <= current - (hour * 60 + minute) <= 60]
+              due.sort(key=lambda item: item[1], reverse=True)
+              slot = due[0][0] if due else 0
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"slot={slot}\\n")
+          print(f"Schedule dispatcher: {now:%Y-%m-%d %H:%M} São Paulo; slot={slot}")
+          PY
+      - name: Dispatch public publisher for the selected slot
+        if: ${{ steps.slot.outputs.slot != '0' }}
+        uses: actions/github-script@v7
+        env:
+          SLOT: ${{ steps.slot.outputs.slot }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "youtube-shopee.yml",
+              ref: "main",
+              inputs: { slot: str(process.env.SLOT), publish_public: 'true' }
+            });
+            core.info("PUBLIC_PUBLISHER_DISPATCHED: slot=" + process.env.SLOT);
