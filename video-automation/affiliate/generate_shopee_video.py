@@ -294,11 +294,11 @@ def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Pat
 
     # The page may expose gallery assets in JSON state or image markup. Only
     # Shopee's public image CDN and Shopee's own image host are accepted.
-    candidates = re.findall(r"""https?://[^"'< >\\s]+|//[^"'< >\\s]+""".replace("< >", "<>"), page)
+    candidates = re.findall(r"""https?://[^"'<> \s]+|//[^"'<> \s]+""".replace(" ", ""), page)
     urls = []
     # Shopee pages sometimes store gallery filenames in an image-ID array
     # instead of repeating the complete CDN URL for each photo.
-    for match in re.finditer(r"""["'](?:images|imageList|image_list)["']\\s*:\\s*\\[([^\\]]{1,12000})\\]""", page, re.IGNORECASE):
+    for match in re.finditer(r"""["'](?:images|imageList|image_list)["']\s*:\s*\[([^\]]{1,12000})\]""", page, re.IGNORECASE):
         for image_key in re.findall(r"""["']([^"']+)["']""", match.group(1)):
             if re.fullmatch(r"[A-Za-z0-9_-]{8,}", image_key):
                 urls.append("https://down-br.img.susercontent.com/file/" + image_key)
