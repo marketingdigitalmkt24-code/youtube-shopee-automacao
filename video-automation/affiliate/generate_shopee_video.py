@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import edge_tts
 import requests
+from youtube_agent_research import research_keyword
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 from video_common import (
@@ -738,6 +739,7 @@ def main():
     )
 
     title = build_product_seo_title(name, keyword)
+    research = research_keyword(f"{name} {keyword}", "shopee")
 
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
     if not site_url:
@@ -810,7 +812,8 @@ def main():
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
-        "content_type": "shopee_product", "title": title, "primary_keyword": keyword, "spoken_keyword": keyword, "description": description,
+        "content_type": "shopee_product", "title": title, "primary_keyword": keyword,
+        "youtube_agent_research": research, "spoken_keyword": keyword, "description": description,
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
