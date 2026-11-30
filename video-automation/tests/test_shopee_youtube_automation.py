@@ -29,7 +29,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
              (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30)],
         )
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
-        self.assertIn('cron: "*/5 * * * *"', workflow)
+        self.assertIn('cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"', workflow)
         for hour, minute in shopee.SCHEDULE:
             self.assertIn(f"({hour}, {minute})", workflow)
         self.assertIn("accept runs up to 35 minutes", workflow)
