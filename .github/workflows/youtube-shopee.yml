@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.sha == 'd70f8d30405a9920ed651ff5462c629daf3cd22e') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
