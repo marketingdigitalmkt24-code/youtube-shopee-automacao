@@ -3,12 +3,12 @@ name: YouTube — Achadinhos Shopee
 on:
   schedule:
     # Verifica a cada cinco minutos para recuperar slots quando o GitHub atrasar eventos.
-    # Publica nos 10 horários fixos de São Paulo; ledger bloqueia duplicidades.
+    # Publica nos 11 horários fixos de São Paulo; ledger bloqueia duplicidades.
     - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       slot:
-        description: "Horário de 1 a 10; vazio = usar a agenda fixa de São Paulo"
+        description: "Horário de 1 a 11; vazio = usar a agenda fixa de São Paulo"
         required: false
         type: choice
         options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
