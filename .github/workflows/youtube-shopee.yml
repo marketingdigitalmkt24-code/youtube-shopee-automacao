@@ -5,8 +5,8 @@ on:
     # Verifica a cada cinco minutos para recuperar slots quando o GitHub atrasar eventos.
     # Publica nos 11 horários fixos de São Paulo; ledger bloqueia duplicidades.
     - cron: "*/5 * * * *"
-    # Teste único em 30/11/2026 às 17:33 America/Sao_Paulo (20:33 UTC); remover após execução.
-    - cron: "33 20 30 11 *"
+    # Teste único em 30/11/2026 às 17:50 America/Sao_Paulo (20:50 UTC); remover após execução.
+    - cron: "50 20 30 11 *"
   workflow_dispatch:
     inputs:
       slot:
@@ -76,7 +76,7 @@ jobs:
               should_publish = True
           else:
               # Fixed publishing schedule agreed for the Achadinhos channel (São Paulo).
-              # GitHub scheduled events can start late, so accept runs up to 35 minutes
+              # GitHub scheduled events can start late, so accept runs up to 60 minutes
               # after a slot; the upload ledger prevents duplicate publication.
               publish_times = [
                   (8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
@@ -86,7 +86,7 @@ jobs:
               matching = [
                   (hour * 60 + minute, index + 1)
                   for index, (hour, minute) in enumerate(publish_times)
-                  if 0 <= minute_of_day - (hour * 60 + minute) <= 35
+                  if 0 <= minute_of_day - (hour * 60 + minute) <= 60
               ]
               matching.sort(key=lambda item: item[0], reverse=True)
               should_publish = bool(matching)
