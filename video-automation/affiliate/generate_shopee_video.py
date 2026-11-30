@@ -124,6 +124,20 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
     return name[:180].strip() or "Produto Shopee"
 
 
+def infer_product_category(product_name: str, source_keyword: str) -> str:
+    """Prefer product-title evidence over a broad API search bucket."""
+    tokens = words(product_name)
+    kitchen_terms = {
+        "tampa", "tampas", "alimento", "alimentos", "cozinha", "pote", "potes",
+        "panela", "panelas", "talher", "talheres", "utensilio", "utensilios",
+        "descartavel", "descartaveis", "garrafa", "garrafas", "copos", "prato",
+        "pratos", "forma", "forminha", "assadeiras",
+    }
+    if tokens & kitchen_terms:
+        return "cozinha"
+    return source_keyword
+
+
 def hashtag(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value)
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -590,7 +604,8 @@ def main():
 
     original_name = str(product["name"]).strip()
     name = clean_product_name(original_name, str(product.get("shop_name") or ""))
-    keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
+    source_keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
+    keyword = infer_product_category(name, source_keyword)
     gallery_images = fetch_product_gallery_images(
         str(product.get("product_url") or ""), item_id, day, image_path, max_images=8
     )
