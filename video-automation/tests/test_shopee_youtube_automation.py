@@ -20,7 +20,7 @@ import upload_youtube
 
 
 class ShopeeYouTubeAutomationTests(unittest.TestCase):
-    def test_eleven_daily_slots_and_product_categories_are_configured(self):
+    def test_ten_daily_slots_keep_manual_test_slot_out_of_cron(self):
         self.assertGreaterEqual(len(feed.KEYWORDS), 11)
         self.assertEqual(len(shopee.SCHEDULE), 11)
         self.assertEqual(
@@ -31,8 +31,10 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
         dispatcher = (ROOT / ".github" / "workflows" / "shopee-schedule-dispatcher.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "3 11 * * *"', workflow)
-        for hour, minute in shopee.SCHEDULE:
+        for hour, minute in shopee.SCHEDULE[:10]:
             self.assertRegex(workflow, rf"\({hour},\s*{minute}\)")
+        self.assertNotRegex(workflow, r"\(16,\s*30\)")
+        self.assertEqual(workflow.count('    - cron: "'), 10)
         self.assertIn("  schedule:", workflow)
         self.assertNotIn("  schedule:", dispatcher)
         self.assertIn("accept runs up to 60 minutes", workflow)
