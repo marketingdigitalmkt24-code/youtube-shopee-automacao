@@ -189,6 +189,22 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
     phone_terms = {"celular", "smartphone", "iphone", "samsung", "xiaomi", "lupa", "carregador", "cabo", "tablet"}
     if tokens & phone_terms:
         return "celulares e acessórios"
+    tool_terms = {
+        "parafusadeira", "parafusadeiras", "furadeira", "furadeiras", "broca", "brocas",
+        "serra", "serras", "alicate", "alicates", "chave", "chaves", "martelete",
+        "esmerilhadeira", "lixadeira", "solda", "soldador", "ferramenta", "ferramentas",
+    }
+    if tokens & tool_terms:
+        return "ferramentas"
+    pet_terms = {"cachorro", "cães", "cao", "gato", "gatos", "coleira", "racao", "pet"}
+    if tokens & pet_terms:
+        return "pet"
+    beauty_terms = {"maquiagem", "batom", "base", "perfume", "creme", "skincare", "serum"}
+    if tokens & beauty_terms:
+        return "beleza"
+    fashion_terms = {"vestido", "camiseta", "calca", "calça", "sapato", "tenis", "tênis", "bolsa"}
+    if tokens & fashion_terms:
+        return "moda"
     allowed_categories = {
         "casa e decoração", "cozinha", "organização", "eletrônicos", "beleza",
         "acessórios", "pet", "ferramentas", "moda", "utilidades domésticas",
