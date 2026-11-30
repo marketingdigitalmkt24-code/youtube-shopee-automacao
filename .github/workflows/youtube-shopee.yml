@@ -11,7 +11,7 @@ on:
         description: "Horário de 1 a 10; vazio = usar a agenda fixa de São Paulo"
         required: false
         type: choice
-        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
       publish_public:
         description: "Publicar publicamente (desmarcado = teste privado)"
         required: false
@@ -78,7 +78,7 @@ jobs:
               # after a slot; the upload ledger prevents duplicate publication.
               publish_times = [
                   (8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
-                  (15, 30), (17, 0), (18, 30), (20, 0), (21, 30),
+                  (15, 30), (17, 0), (16, 30), (18, 30), (20, 0), (21, 30),
               ]
               minute_of_day = now.hour * 60 + now.minute
               matching = [
