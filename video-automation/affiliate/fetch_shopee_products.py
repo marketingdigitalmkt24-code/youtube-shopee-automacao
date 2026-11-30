@@ -89,7 +89,7 @@ def trend_tokens(value: str) -> set[str]:
         "com", "para", "por", "uma", "mais", "como", "que", "the", "and", "vs", "x",
         "janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
         "agosto", "setembro", "outubro", "novembro", "dezembro", "hoje", "ontem",
-        "amanha", "dia", "dias", "ano", "anos", "jogo", "jogos",
+        "amanha", "dia", "dias", "ano", "anos", "jogo", "jogos", "diario", "nordeste",
     }
     return {
         word for word in re.findall(r"[a-z0-9]{3,}", normalized)
