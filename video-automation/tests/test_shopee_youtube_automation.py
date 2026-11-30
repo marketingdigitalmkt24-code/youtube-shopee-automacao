@@ -20,6 +20,19 @@ import upload_youtube
 
 
 class ShopeeYouTubeAutomationTests(unittest.TestCase):
+    def test_product_title_overrides_broad_category_bucket(self):
+        self.assertEqual(
+            shopee.infer_product_category(
+                "KIT De 100 á 300 Tampas De Plástico Descartável Para Alimento",
+                "casa e decoração",
+            ),
+            "cozinha",
+        )
+        self.assertEqual(
+            shopee.infer_product_category("Coleira para cachorro", "pet"),
+            "pet",
+        )
+
     def test_money_formatting(self):
         self.assertEqual(shopee.money(1234.5), "R$ 1.234,50")
 
