@@ -141,7 +141,7 @@ jobs:
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Upload test as private or scheduled video as public
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
