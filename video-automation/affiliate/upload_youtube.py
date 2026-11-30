@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -21,6 +22,26 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
 ]
+
+
+def verify_uploaded_video(youtube, video_id: str, expected_channel_id: str, expected_privacy: str = "public") -> None:
+    """Confirm YouTube persisted the upload on the intended channel with the requested visibility."""
+    for attempt in range(5):
+        response = youtube.videos().list(part="snippet,status", id=video_id).execute()
+        items = response.get("items", [])
+        if items:
+            item = items[0]
+            actual_channel = item.get("snippet", {}).get("channelId", "")
+            actual_privacy = item.get("status", {}).get("privacyStatus", "")
+            if actual_channel != expected_channel_id:
+                raise RuntimeError(f"Upload verification failed: video {video_id} belongs to channel {actual_channel}, expected {expected_channel_id}.")
+            if actual_privacy != expected_privacy:
+                raise RuntimeError(f"Upload verification failed: video {video_id} privacy is {actual_privacy}, expected {expected_privacy}.")
+            print(f"YOUTUBE_UPLOAD_VERIFIED: https://www.youtube.com/watch?v={video_id} | channel={actual_channel} | privacy={actual_privacy}", flush=True)
+            return
+        if attempt < 4:
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"YouTube upload {video_id} was accepted but could not be read back for verification.")
 
 
 def validate_spoken_keyword(subtitles: Path, metadata: dict) -> None:
@@ -230,6 +251,7 @@ def main():
             f"Detalhe: {error}",
             flush=True,
         )
+    verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
     marker = {
         "channel": args.channel,
         "channel_id": channel_id,
