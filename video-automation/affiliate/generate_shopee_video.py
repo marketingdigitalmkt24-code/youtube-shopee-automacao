@@ -285,17 +285,27 @@ def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Pat
         if final.scheme != "https" or not allowed_page_host((final.hostname or "").lower()):
             print("PRODUCT_GALLERY_SKIPPED: redirecionamento para domínio não permitido.")
             return [primary_image]
-        page = html.unescape(response.text).replace("\\/", "/").replace("\\u002F", "/")
+        page = html.unescape(response.text)
+        for escaped_slash in ("\\\\/", "\\/", "\\u002F", "\\u002f"):
+            page = page.replace(escaped_slash, "/")
     except (requests.RequestException, ValueError, AttributeError) as error:
         print(f"PRODUCT_GALLERY_UNAVAILABLE: {type(error).__name__}; usando imagem principal.")
         return [primary_image]
 
     # The page may expose gallery assets in JSON state or image markup. Only
     # Shopee's public image CDN and Shopee's own image host are accepted.
-    candidates = re.findall("https?://[^\\\"'<>\\s]+", page)
+    candidates = re.findall(r"""https?://[^"'< >\\s]+|//[^"'< >\\s]+""".replace("< >", "<>"), page)
     urls = []
+    # Shopee pages sometimes store gallery filenames in an image-ID array
+    # instead of repeating the complete CDN URL for each photo.
+    for match in re.finditer(r"""["'](?:images|imageList|image_list)["']\\s*:\\s*\\[([^\\]]{1,12000})\\]""", page, re.IGNORECASE):
+        for image_key in re.findall(r"""["']([^"']+)["']""", match.group(1)):
+            if re.fullmatch(r"[A-Za-z0-9_-]{8,}", image_key):
+                urls.append("https://down-br.img.susercontent.com/file/" + image_key)
     for candidate in candidates:
         candidate = candidate.rstrip("),;")
+        if candidate.startswith("//"):
+            candidate = "https:" + candidate
         parsed_image = urlparse(candidate)
         host = (parsed_image.hostname or "").lower()
         allowed_image_host = host.endswith(".susercontent.com") or host == "susercontent.com" or host == "cf.shopee.com.br"
