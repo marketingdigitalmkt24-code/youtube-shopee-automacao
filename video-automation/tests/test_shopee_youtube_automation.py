@@ -68,6 +68,15 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertNotIn(seller_title, intro)
         self.assertIn(display_name, intro)
 
+    def test_shopee_book_listing_uses_short_book_title_and_paper_category(self):
+        seller_title = "Simples e Complexos - Visão Espírita de Temas Diversos autor Alessandro Viana Vieira de Paula"
+        self.assertEqual(shopee.build_display_product_name(seller_title), "Livro Simples e Complexos")
+        self.assertEqual(shopee.infer_product_category(seller_title, "alessandro vieira"), "papelaria")
+        self.assertEqual(
+            shopee.build_product_seo_title(seller_title, "alessandro vieira"),
+            "Livro Simples e Complexos | papelaria",
+        )
+
     def test_shopee_product_display_name_removes_measurement_noise(self):
         display_name = shopee.build_display_product_name(
             "Organizador Multiuso de Cozinha 30cm x 20cm com 5 Divisórias"
