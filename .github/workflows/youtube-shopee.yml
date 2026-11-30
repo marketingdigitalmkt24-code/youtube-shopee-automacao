@@ -4,7 +4,7 @@ on:
   schedule:
     # Verifica em minutos deslocados para reduzir atrasos do agendador do GitHub.
     # Publica nos 10 horários fixos de São Paulo; ledger bloqueia duplicidades.
-    - cron: "7,22,37,52 * * * *"
+    - cron: "0,7,15,22,30,37,45,52 * * * *"
   workflow_dispatch:
     inputs:
       slot:
