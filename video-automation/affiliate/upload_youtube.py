@@ -102,7 +102,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", choices=("shopee", "instagram"), required=True)
     parser.add_argument("--date", required=True)
-    parser.add_argument("--slot", type=int, choices=range(1, 21), required=True)
+    parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--privacy-status", choices=("private", "public"), default=None, help="YouTube visibility for this upload")
     parser.add_argument("--check-channel", action="store_true", help="Validate OAuth and expected YouTube channel without uploading")
