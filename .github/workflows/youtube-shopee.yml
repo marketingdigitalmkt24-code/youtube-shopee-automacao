@@ -22,7 +22,7 @@ on:
         type: choice
         options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
       publish_public:
-        description: "Publicar publicamente depois das validações"
+        description: "Publicar publicamente (desmarcado = teste privado)"
         required: false
         type: boolean
         default: false
@@ -51,7 +51,7 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
       YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
-      YOUTUBE_PUBLIC_PUBLISH_APPROVED: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public) }}
+      YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public) && 'public' || 'private' }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -107,13 +107,13 @@ jobs:
           echo "slot=$slot" >> "$GITHUB_OUTPUT"
           echo "Shopee schedule: $run_date slot $slot"
       - name: Validate required feed and YouTube secrets
-        if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
             if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
           done
-          if [ "$YOUTUBE_PUBLIC_PUBLISH_APPROVED" = "true" ]; then
+          if [ -n "${YOUTUBE_CLIENT_ID:-}" ] || [ -n "${YOUTUBE_CLIENT_SECRET:-}" ] || [ -n "${YOUTUBE_REFRESH_TOKEN_SHOPEE:-}" ]; then
             for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
               if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
             done
@@ -142,7 +142,7 @@ jobs:
       - name: Validate YouTube OAuth and Shopee channel without publishing
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
-      - name: Publish or register video on Shopee YouTube channel
+      - name: Upload test as private or scheduled video as public
         if: ${{ env.YOUTUBE_PUBLIC_PUBLISH_APPROVED == 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
@@ -155,5 +155,6 @@ jobs:
               --register-existing-video-id "$EXISTING_VIDEO_ID"
           else
             python video-automation/affiliate/upload_youtube.py \
-              --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT"
+              --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" \
+              --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
           fi
