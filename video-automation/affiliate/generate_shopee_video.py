@@ -363,11 +363,16 @@ def create_product_visual_variants(primary_image: Path, output_dir: Path) -> lis
     with Image.open(primary_image) as source:
         image = source.convert("RGB")
         width, height = image.size
-        for index, scale in enumerate((0.90, 0.80, 0.70), start=2):
+        # Different focal crops reveal separate areas of the same official
+        # photo without pretending they are additional camera angles.
+        crops = [(0.50, 0.50, 0.68), (0.36, 0.64, 0.58), (0.68, 0.38, 0.58)]
+        for index, (center_x, center_y, scale) in enumerate(crops, start=2):
             crop_width = max(200, int(width * scale))
             crop_height = max(200, int(height * scale))
-            left = max(0, (width - crop_width) // 2)
-            top = max(0, (height - crop_height) // 2)
+            center_left = int(width * center_x)
+            center_top = int(height * center_y)
+            left = min(max(0, center_left - crop_width // 2), max(0, width - crop_width))
+            top = min(max(0, center_top - crop_height // 2), max(0, height - crop_height))
             crop = image.crop((left, top, left + crop_width, top + crop_height))
             target = output_dir / f"product-visual-crop-{index}.jpg"
             crop.save(target, "JPEG", quality=95, optimize=True)
@@ -474,14 +479,34 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
             visual_path = Path(similar_images[0]["path"])
         elif len(available_gallery) == 1 and index == 3 and len(similar_images) > 1:
             visual_path = Path(similar_images[1]["path"])
-        with Image.open(visual_path) as source:
-            source = source.convert("RGB")
-            source.thumbnail((900, 850), Image.Resampling.LANCZOS)
-            card = Image.new("RGB", (920, 880), (248, 248, 248))
-            card.paste(source, ((920 - source.width) // 2, (880 - source.height) // 2))
-        canvas.paste(card, (930, 100))
-        draw = ImageDraw.Draw(canvas)
-        draw.rounded_rectangle((920, 90, 1860, 990), radius=30, outline=(255, 255, 255), width=5)
+        if index == 2 and len(available_gallery) > 1:
+            # A three-panel product detail board: actual gallery photos when
+            # available, otherwise three honest crops from the same source.
+            panel_width, panel_height, gap = 280, 800, 18
+            start_x, panel_y = 950, 140
+            for panel_index in range(3):
+                panel_path = available_gallery[panel_index % len(available_gallery)]
+                with Image.open(panel_path) as source:
+                    source = source.convert("RGB")
+                    source.thumbnail((panel_width - 16, panel_height - 16), Image.Resampling.LANCZOS)
+                    panel = Image.new("RGB", (panel_width, panel_height), (248, 248, 248))
+                    panel.paste(source, ((panel_width - source.width) // 2, (panel_height - source.height) // 2))
+                panel_x = start_x + panel_index * (panel_width + gap)
+                canvas.paste(panel, (panel_x, panel_y))
+                draw = ImageDraw.Draw(canvas)
+                draw.rounded_rectangle(
+                    (panel_x - 4, panel_y - 4, panel_x + panel_width + 4, panel_y + panel_height + 4),
+                    radius=20, outline=(255, 255, 255), width=4,
+                )
+        else:
+            with Image.open(visual_path) as source:
+                source = source.convert("RGB")
+                source.thumbnail((900, 850), Image.Resampling.LANCZOS)
+                card = Image.new("RGB", (920, 880), (248, 248, 248))
+                card.paste(source, ((920 - source.width) // 2, (880 - source.height) // 2))
+            canvas.paste(card, (930, 100))
+            draw = ImageDraw.Draw(canvas)
+            draw.rounded_rectangle((920, 90, 1860, 990), radius=30, outline=(255, 255, 255), width=5)
         slide = output_dir / f"story-slide-{index + 1}.jpg"
         canvas.save(slide, "JPEG", quality=93, optimize=True)
         slides.append(slide)
