@@ -475,7 +475,7 @@ def make_product_thumbnail(
 
     draw.rounded_rectangle((48, 590, 615, 674), radius=28, fill=(225, 24, 30),
                            outline=(255, 255, 255), width=4)
-    draw.text((92, 608), "🛒  COMPRE AGORA!", font=get_font(38, True), fill=(255, 255, 255),
+    draw.text((92, 608), "COMPRE AGORA!", font=get_font(38, True), fill=(255, 255, 255),
               stroke_width=1, stroke_fill=(120, 0, 0))
 
     # Reuse official product gallery photos (or free crops made from the listing photo).
