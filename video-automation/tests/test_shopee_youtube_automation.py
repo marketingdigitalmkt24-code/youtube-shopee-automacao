@@ -29,13 +29,16 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
              (15, 30), (17, 0), (18, 30), (20, 0), (21, 30)],
         )
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
-        self.assertIn('cron: "0,7,15,22,30,37,45,52 * * * *"', workflow)
+        self.assertIn('cron: "*/5 * * * *"', workflow)
         for hour, minute in shopee.SCHEDULE:
             self.assertIn(f"({hour}, {minute})", workflow)
         self.assertIn("accept runs up to 29 minutes", workflow)
         self.assertIn("should_publish", workflow)
         uploader = (ROOT / "video-automation" / "affiliate" / "upload_youtube.py").read_text(encoding="utf-8")
         self.assertIn("choices=range(1, 11)", uploader)
+        self.assertIn("def verify_uploaded_video(", uploader)
+        self.assertIn("YOUTUBE_UPLOAD_VERIFIED:", uploader)
+        self.assertIn("videos().list", uploader)
 
     def test_product_title_overrides_broad_category_bucket(self):
         self.assertEqual(
