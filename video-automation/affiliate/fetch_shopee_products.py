@@ -36,11 +36,14 @@ KEYWORDS = [
 ]
 
 
-def build_payload(keyword: str) -> str:
+def build_payload(keyword: str, sort_type: int = 2) -> str:
+    """Build an official productOfferV2 query; 1=relevance/latest, 2=sales."""
+    if sort_type not in (1, 2):
+        raise ValueError("sort_type deve ser 1 (recentes) ou 2 (mais vendidos).")
     safe = keyword[:60]
     query = (
         "{ productOfferV2(keyword: " + json.dumps(safe, ensure_ascii=False)
-        + ", page: 1, limit: 50, sortType: 2) { nodes { "
+        + f", page: 1, limit: 50, sortType: {sort_type}) {{ nodes {{ "
         "itemId shopId productName imageUrl productLink offerLink "
         "priceMin priceMax sales ratingStar commissionRate shopName "
         "} pageInfo { page limit hasNextPage } } }"
@@ -188,8 +191,8 @@ def fetch_trending_products(app_id: str, app_secret: str, limit: int = 10) -> tu
     return candidates, checked
 
 
-def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
-    payload = build_payload(keyword)
+def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 2) -> list[dict]:
+    payload = build_payload(keyword, sort_type=sort_type)
     last_error = None
     for attempt in range(5):
         timestamp = int(time.time())
@@ -231,6 +234,13 @@ def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
     raise RuntimeError(f"Falha na API oficial da Shopee: {last_error}")
 
 
+def discovery_mode_for_slot(slot: int) -> str:
+    """Cycle publications in a predictable Trends -> best sellers -> recent order."""
+    if slot < 1:
+        raise ValueError("slot deve ser maior que zero.")
+    return ("google_trends", "best_selling", "recent")[((slot - 1) % 3)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slot", type=int, choices=range(1, 11), required=True)
@@ -241,11 +251,21 @@ def main() -> None:
     if not app_id or not app_secret:
         raise RuntimeError("Configure os secrets SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
     keyword = KEYWORDS[args.slot - 1]
-    products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
-    discovery_mode = "google_trends_crosschecked" if products else "shopee_category_fallback"
-    if not products:
-        print("GOOGLE_TRENDS_NO_MATCH: usando a busca por categoria da Shopee como fallback.")
-        products = fetch_products(keyword, app_id, app_secret)
+    selected_mode = discovery_mode_for_slot(args.slot)
+    checked_trends = []
+    if selected_mode == "google_trends":
+        products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
+        discovery_mode = "google_trends_crosschecked" if products else "google_trends_fallback_best_selling"
+        if not products:
+            print("GOOGLE_TRENDS_NO_MATCH: usando mais vendidos da categoria como fallback.")
+            products = fetch_products(keyword, app_id, app_secret, sort_type=2)
+    elif selected_mode == "best_selling":
+        products = fetch_products(keyword, app_id, app_secret, sort_type=2)
+        discovery_mode = "shopee_best_selling"
+    else:
+        products = fetch_products(keyword, app_id, app_secret, sort_type=1)
+        discovery_mode = "shopee_recent"
+    print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "ok": True,
