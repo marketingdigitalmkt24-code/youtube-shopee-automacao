@@ -68,6 +68,17 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             "Cafeteira Marília",
         )
 
+    def test_single_official_photo_creates_four_honest_visual_crops(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder)
+            primary = output_dir / "primary.jpg"
+            Image.new("RGB", (900, 900), (230, 230, 230)).save(primary)
+            variants = shopee.create_product_visual_variants(primary, output_dir)
+            self.assertEqual(len(variants), 4)
+            self.assertEqual(variants[0], primary)
+            self.assertTrue(all(path.is_file() for path in variants))
+            self.assertEqual(len({path.name for path in variants}), 4)
+
     def test_public_product_gallery_downloads_only_shopee_cdn_images(self):
         import io
 
