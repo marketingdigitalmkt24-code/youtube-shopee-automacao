@@ -294,7 +294,7 @@ def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Pat
 
     # The page may expose gallery assets in JSON state or image markup. Only
     # Shopee's public image CDN and Shopee's own image host are accepted.
-    candidates = re.findall(r"""https?://[^"'<> \s]+|//[^"'<> \s]+""".replace(" ", ""), page)
+    candidates = re.findall(r"""(?:https?:)?//[^\s"'<>]+""", page)
     urls = []
     # Shopee pages sometimes store gallery filenames in an image-ID array
     # instead of repeating the complete CDN URL for each photo.
