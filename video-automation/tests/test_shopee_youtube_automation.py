@@ -307,6 +307,20 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertEqual(products[0]["trending_topic"], "air fryer")
         self.assertEqual(products[0]["discovery_source"], "Google Trends BR + Shopee Affiliate API")
 
+    def test_google_trends_rejects_date_and_generic_single_word_matches(self):
+        self.assertEqual(feed.trend_tokens("8 de janeiro"), set())
+        self.assertEqual(feed.trend_tokens("décimo terceiro salário"), {"decimo", "terceiro", "salario"})
+
+    def test_google_trends_requires_all_meaningful_terms(self):
+        partial = {"item_id": "1", "name": "Imã Rio de Janeiro MDF", "sales": 100}
+        exact = {"item_id": "2", "name": "Air Fryer Digital 5 Litros", "sales": 50}
+        with patch.object(feed, "fetch_google_trends", return_value=["air fryer"]), patch.object(
+            feed, "fetch_products", return_value=[partial.copy(), exact.copy()]
+        ):
+            products, checked = feed.fetch_trending_products("id", "secret", limit=1)
+        self.assertEqual(checked, ["air fryer"])
+        self.assertEqual([p["item_id"] for p in products], ["2"])
+
     def test_trend_products_are_ranked_by_shopee_sales(self):
         first = {"item_id": "1", "name": "fone bluetooth sem fio", "sales": 10, "commission_rate": 0.2}
         second = {"item_id": "2", "name": "fone bluetooth premium", "sales": 500, "commission_rate": 0.05}
