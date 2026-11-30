@@ -421,7 +421,7 @@ def make_product_thumbnail(
     draw.text((66, 49), "ACHADINHO SHOPEE", font=get_font(30, True), fill=(20, 23, 30))
 
     # Product name is the headline; keep it short enough to read on mobile.
-    clean = re.sub(r"\\s+", " ", product_name).strip()
+    clean = re.sub(r"\s+", " ", product_name).strip()
     words_list = clean.split()
     title_font = get_font(59, True)
     lines = []
