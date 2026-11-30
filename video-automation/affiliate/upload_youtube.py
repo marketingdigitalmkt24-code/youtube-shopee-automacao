@@ -135,6 +135,12 @@ def main():
     marker_name = f"{args.date}-slot-{args.slot:02d}-{prefix}-{content_id}.json"
     print(f"READY: {video.name} | {metadata['title']} | duration={duration:.1f}s", flush=True)
 
+    privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
+    if privacy_status not in {"private", "public"}:
+        raise RuntimeError("Visibilidade de upload inválida.")
+    if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
+        raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
+
     if args.register_existing_video_id:
         youtube = youtube_client(args.channel)
         channel_id = expected_channel_id(youtube, args.channel)
@@ -171,12 +177,6 @@ def main():
     if args.dry_run:
         print("DRY_RUN_OK: vídeo, SEO, thumbnail e legendas validados; nenhum upload executado.")
         return 0
-    privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
-    if privacy_status not in {"private", "public"}:
-        raise RuntimeError("Visibilidade de upload inválida.")
-    if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
-        raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
-
     if release_marker_exists(args.channel, args.date, marker_name):
         print(f"YOUTUBE_SKIP_DUPLICATE: {marker_name}", flush=True)
         return 0
