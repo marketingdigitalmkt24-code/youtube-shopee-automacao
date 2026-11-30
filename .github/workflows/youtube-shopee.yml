@@ -104,7 +104,7 @@ jobs:
         if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         run: python -m pip install -r video-automation/affiliate/requirements.txt
       - name: Validate required feed and YouTube secrets
-        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           set -euo pipefail
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
@@ -142,7 +142,7 @@ jobs:
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Upload test as private or scheduled video as public
-        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
