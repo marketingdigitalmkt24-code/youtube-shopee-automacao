@@ -528,9 +528,9 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         "zoompan=z='1.0+0.045*sin(on/115)':"
         "x='iw/2-(iw/zoom/2)+18*sin(on/95)':"
         "y='ih/2-(ih/zoom/2)+12*cos(on/125)':d=1:s=1920x1080:fps=30,"
-        f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=22,"
-        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=3,"
-        "Shadow=1,Alignment=2,MarginV=58'"
+        f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=18,"
+        "PrimaryColour=&H00FFFFFF,BackColour=&HCC080D16,BorderStyle=3,Outline=0,"
+        "Shadow=0,Alignment=2,MarginV=28,WrapStyle=2'"
     )
     import subprocess
     subprocess.run([
