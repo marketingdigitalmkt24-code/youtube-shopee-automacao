@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "video-automation" / "affiliate"))
@@ -73,7 +73,13 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output_dir = Path(folder)
             primary = output_dir / "primary.jpg"
-            Image.new("RGB", (900, 900), (230, 230, 230)).save(primary)
+            source = Image.new("RGB", (900, 900), (230, 230, 230))
+            draw = ImageDraw.Draw(source)
+            draw.rectangle((0, 0, 449, 449), fill=(220, 60, 60))
+            draw.rectangle((450, 0, 899, 449), fill=(60, 180, 80))
+            draw.rectangle((0, 450, 449, 899), fill=(60, 90, 220))
+            draw.rectangle((450, 450, 899, 899), fill=(230, 180, 40))
+            source.save(primary)
             variants = shopee.create_product_visual_variants(primary, output_dir)
             self.assertEqual(len(variants), 4)
             self.assertEqual(variants[0], primary)
