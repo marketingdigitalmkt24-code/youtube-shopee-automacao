@@ -32,7 +32,8 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertIn('cron: "*/5 * * * *"', workflow)
         for hour, minute in shopee.SCHEDULE:
             self.assertIn(f"({hour}, {minute})", workflow)
-        self.assertIn("accept runs up to 29 minutes", workflow)
+        self.assertIn("accept runs up to 35 minutes", workflow)
+        self.assertIn("matching.sort(key=lambda item: item[0])", workflow)
         self.assertIn("should_publish", workflow)
         uploader = (ROOT / "video-automation" / "affiliate" / "upload_youtube.py").read_text(encoding="utf-8")
         self.assertIn("choices=range(1, 12)", uploader)
