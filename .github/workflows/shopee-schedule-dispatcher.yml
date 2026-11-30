@@ -39,7 +39,7 @@ jobs:
           from zoneinfo import ZoneInfo
           requested = os.getenv("REQUESTED_SLOT", "").strip()
           now = datetime.now(ZoneInfo("America/Sao_Paulo"))
-          times = [(8,0),(9,30),(11,0),(12,30),(14,0),(15,30),(16,30),(17,0),(18,30),(20,0),(21,30)]
+          times = [(8,0),(9,30),(11,0),(12,30),(14,0),(15,30),(17,0),(18,30),(20,0),(21,30),(16,30)]
           if requested:
               slot = int(requested)
           else:
