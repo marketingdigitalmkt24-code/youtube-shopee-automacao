@@ -309,6 +309,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
 
     def test_google_trends_rejects_date_and_generic_single_word_matches(self):
         self.assertEqual(feed.trend_tokens("8 de janeiro"), set())
+        self.assertEqual(feed.trend_tokens("diario do nordeste"), set())
         self.assertEqual(feed.trend_tokens("décimo terceiro salário"), {"decimo", "terceiro", "salario"})
 
     def test_google_trends_requires_all_meaningful_terms(self):
