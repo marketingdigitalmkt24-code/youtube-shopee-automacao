@@ -1,26 +1,17 @@
 name: YouTube — Achadinhos Shopee
 
 on:
-   schedule:
-    # Horários locais de São Paulo: 08:00, 09:30, 11:00, 12:30, 14:00,
-    # 15:30, 17:00, 18:30, 20:00 e 21:30 (UTC-3).
-    - cron: "0 11 * * *"
-    - cron: "30 12 * * *"
-    - cron: "0 14 * * *"
-    - cron: "30 15 * * *"
-    - cron: "0 17 * * *"
-    - cron: "30 18 * * *"
-    - cron: "0 20 * * *"
-    - cron: "30 21 * * *"
-    - cron: "0 23 * * *"
-    - cron: "30 0 * * *"
+  schedule:
+    # Verifica a cada 30 minutos; publica apenas nos 20 horários rotativos
+    # calculados para o dia no fuso America/Sao_Paulo.
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       slot:
         description: "Horário de 1 a 10; vazio = detectar pelo horário local"
         required: false
         type: choice
-        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
       publish_public:
         description: "Publicar publicamente (desmarcado = teste privado)"
         required: false
@@ -68,45 +59,46 @@ jobs:
           ffmpeg -version | head -n 1
       - name: Install Python dependencies
         run: python -m pip install -r video-automation/affiliate/requirements.txt
-      - name: Resolve local date and slot
+      - name: Resolve rotating São Paulo publishing schedule
         id: schedule
         env:
           REQUESTED_SLOT: ${{ inputs.slot }}
-          SCHEDULE_CRON: ${{ github.event.schedule }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          run_date="$(TZ=America/Sao_Paulo date +%F)"
-          if [ -n "$REQUESTED_SLOT" ]; then
-            slot="$REQUESTED_SLOT"
-          elif [ -n "$SCHEDULE_CRON" ]; then
-            case "$SCHEDULE_CRON" in
-              "0 11 * * *") slot=1 ;;
-              "30 12 * * *") slot=2 ;;
-              "0 14 * * *") slot=3 ;;
-              "30 15 * * *") slot=4 ;;
-              "0 17 * * *") slot=5 ;;
-              "30 18 * * *") slot=6 ;;
-              "0 20 * * *") slot=7 ;;
-              "30 21 * * *") slot=8 ;;
-              "0 23 * * *") slot=9 ;;
-              "30 0 * * *") slot=10 ;;
-              *) echo "Unknown Shopee schedule: $SCHEDULE_CRON"; exit 1 ;;
-            esac
-          else
-            slot="$(python - <<'PY'
+          python - <<'PY'
+          import os
           from datetime import datetime
           from zoneinfo import ZoneInfo
-          times = [(8,0),(9,30),(11,0),(12,30),(14,0),(15,30),(17,0),(18,30),(20,0),(21,30)]
           now = datetime.now(ZoneInfo("America/Sao_Paulo"))
-          current = now.hour * 60 + now.minute
-          print(min(range(10), key=lambda i: abs(current - (times[i][0] * 60 + times[i][1]))) + 1)
+          run_date = now.date()
+          requested = os.getenv("REQUESTED_SLOT", "").strip()
+          if requested:
+              slot = int(requested)
+              should_publish = True
+          elif os.getenv("EVENT_NAME") == "workflow_dispatch":
+              slot = 1
+              should_publish = True
+          else:
+              # 36 half-hour candidates from 06:00 through 23:30.
+              # Rotate the daily starting point by 30 minutes each calendar day.
+              offset = run_date.toordinal() % 36
+              candidates = sorted({(offset + round(i * 36 / 20)) % 36 for i in range(20)})
+              minute_of_day = now.hour * 60 + now.minute
+              candidate = (minute_of_day - 360) // 30
+              aligned = minute_of_day >= 360 and minute_of_day <= 1410 and now.minute in (0, 30)
+              should_publish = aligned and candidate in candidates
+              slot = candidates.index(candidate) + 1 if should_publish else 0
+              times = [f"{6 + index // 2:02d}:{'30' if index % 2 else '00'}" for index in candidates]
+              print("Rotating publish times today: " + ", ".join(times))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"date={run_date.isoformat()}\\n")
+              output.write(f"slot={slot}\\n")
+              output.write(f"should_publish={'true' if should_publish else 'false'}\\n")
+          print(f"São Paulo: {now:%Y-%m-%d %H:%M}; slot={slot}; publish={should_publish}")
           PY
-          )"
-          fi
-          echo "date=$run_date" >> "$GITHUB_OUTPUT"
-          echo "slot=$slot" >> "$GITHUB_OUTPUT"
-          echo "Shopee schedule: $run_date slot $slot"
       - name: Validate required feed and YouTube secrets
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'  }}
         run: |
           set -euo pipefail
@@ -117,12 +109,14 @@ jobs:
             if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
           done
       - name: Fetch real products directly from official Shopee Affiliate API
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         env:
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
         run: |
           python video-automation/affiliate/fetch_shopee_products.py \
             --slot "$RUN_SLOT" --output "$RUNNER_TEMP/shopee-products.json"
       - name: Generate original product video, voiceover, subtitles and SEO
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
@@ -131,6 +125,7 @@ jobs:
             --products-json "$RUNNER_TEMP/shopee-products.json" \
             --date "$RUN_DATE" --slot "$RUN_SLOT"
       - name: Validate MP4, thumbnail, subtitles and SEO package
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
@@ -138,9 +133,11 @@ jobs:
           python video-automation/affiliate/upload_youtube.py \
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
       - name: Validate YouTube OAuth and Shopee channel without publishing
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Upload test as private or scheduled video as public
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
