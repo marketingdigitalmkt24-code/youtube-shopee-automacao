@@ -130,8 +130,8 @@ def build_display_product_name(value: str, max_chars: int = 52) -> str:
     """Create a short human-readable product label, not a copy of the seller's SEO title."""
     name = unicodedata.normalize("NFKC", str(value or "")).strip()
     name = re.sub(
-        r"(?i)\\b\\d+(?:[,.]\\d+)?\\s*(?:cm|mm|metros?|m|kg|g|ml|l|litros?|polegadas?)"
-        r"(?:\\s*[*x×]\\s*\\d+(?:[,.]\\d+)?\\s*(?:cm|mm|m|kg|g|ml|l|litros?))*",
+        r"(?i)\b\d+(?:[,.]\d+)?\s*(?:cm|mm|metros?|m|kg|g|ml|l|litros?|polegadas?)"
+        r"(?:\s*[*x×]\s*\d+(?:[,.]\d+)?\s*(?:cm|mm|m|kg|g|ml|l|litros?))*",
         " ", name,
     )
     name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
