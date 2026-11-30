@@ -1,10 +1,7 @@
 name: YouTube — Achadinhos Shopee
 
 on:
-  push:
-    paths:
-      - ".github/workflows/youtube-shopee.yml"
-  schedule:
+   schedule:
     # Horários locais de São Paulo: 08:00, 09:30, 11:00, 12:30, 14:00,
     # 15:30, 17:00, 18:30, 20:00 e 21:30 (UTC-3).
     - cron: "0 11 * * *"
@@ -43,7 +40,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    if: ${{ vars.ENABLE_YOUTUBE_SHOPEE == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'  }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -110,7 +107,7 @@ jobs:
           echo "slot=$slot" >> "$GITHUB_OUTPUT"
           echo "Shopee schedule: $run_date slot $slot"
       - name: Validate required feed and YouTube secrets
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'  }}
         run: |
           set -euo pipefail
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
