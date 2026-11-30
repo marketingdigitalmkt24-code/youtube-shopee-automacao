@@ -395,39 +395,67 @@ def create_product_visual_variants(primary_image: Path, output_dir: Path) -> lis
     return variants
 
 
-def make_product_thumbnail(scene: Path, product_name: str, output: Path):
-    with Image.open(scene) as source:
-        image = source.convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((30, 510, 1250, 690), radius=24, fill=(12, 15, 22), outline=(255, 255, 255), width=3)
-    font = get_font(48, True)
+def make_product_thumbnail(product_image: Path, product_name: str, output: Path):
+    """Create a bold, product-first 16:9 thumbnail using the official listing photo."""
+    width, height = 1280, 720
+    background = Image.new("RGB", (width, height))
+    pixels = background.load()
+    # Deep blue gradient with a warm highlight on the product side.
+    for y in range(height):
+        for x in range(width):
+            glow = max(0.0, 1.0 - (((x - 1010) / 720) ** 2 + ((y - 310) / 620) ** 2) ** 0.5)
+            pixels[x, y] = (
+                int(13 + 22 * glow + 5 * (y / height)),
+                int(20 + 18 * glow + 5 * (y / height)),
+                int(42 + 13 * glow),
+            )
+    draw = ImageDraw.Draw(background)
+    draw.rounded_rectangle((54, 48, 420, 112), radius=28, fill=(255, 179, 0))
+    badge_font = get_font(27, True)
+    draw.text((78, 62), "ACHADINHO DO DIA", font=badge_font, fill=(22, 27, 40))
+
+    # Product photo gets the largest visual area; no invented product claims.
+    draw.rounded_rectangle((700, 75, 1215, 640), radius=42, fill=(248, 247, 242), outline=(255, 255, 255), width=5)
+    with Image.open(product_image) as source:
+        photo = source.convert("RGBA")
+    photo.thumbnail((455, 490), Image.Resampling.LANCZOS)
+    photo_bg = Image.new("RGBA", photo.size, (255, 255, 255, 255))
+    if photo.mode == "RGBA":
+        photo_bg.alpha_composite(photo)
+    else:
+        photo_bg = photo
+    px = 957 - photo.width // 2
+    py = 355 - photo.height // 2
+    background.paste(photo_bg.convert("RGB"), (px, py))
+
+    # A short curiosity hook plus a readable, shortened product name.
+    title_font = get_font(62, True)
+    draw.text((64, 168), "OLHA ESSE", font=title_font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(5, 10, 22))
+    draw.text((64, 238), "ACHADINHO!", font=title_font, fill=(255, 196, 0), stroke_width=2, stroke_fill=(5, 10, 22))
+
+    clean = re.sub(r"\\s+", " ", product_name).strip()
+    words_list = clean.split()
+    line_font = get_font(34, True)
     lines = []
-    for word in product_name.split():
+    for word in words_list:
         candidate = (lines[-1] + " " + word).strip() if lines else word
-        if draw.textbbox((0, 0), candidate, font=font)[2] <= 1120:
+        if draw.textbbox((0, 0), candidate, font=line_font)[2] <= 585:
             if lines:
                 lines[-1] = candidate
             else:
                 lines.append(candidate)
-        else:
+        elif len(lines) < 2:
             lines.append(word)
-    while len(lines) > 2 and font.size > 34:
-        font = get_font(font.size - 4, True)
-        lines = []
-        for word in product_name.split():
-            candidate = (lines[-1] + " " + word).strip() if lines else word
-            if draw.textbbox((0, 0), candidate, font=font)[2] <= 1120:
-                if lines:
-                    lines[-1] = candidate
-                else:
-                    lines.append(candidate)
-            else:
-                lines.append(word)
-    y = 535
-    for line in lines[:2]:
-        draw.text((65, y), line, font=font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
-        y += font.size + 8
-    image.save(output, "JPEG", quality=94, optimize=True)
+        else:
+            break
+    if lines:
+        draw.rounded_rectangle((58, 345, 655, 500), radius=22, fill=(255, 255, 255, 28))
+        for index, line in enumerate(lines[:2]):
+            draw.text((82, 365 + index * 56), line, font=line_font, fill=(255, 255, 255))
+    draw.rounded_rectangle((62, 565, 630, 635), radius=22, fill=(255, 179, 0))
+    cta_font = get_font(30, True)
+    draw.text((92, 583), "CONFIRA NO LINK ABAIXO", font=cta_font, fill=(20, 26, 39))
+    background.save(output, "JPEG", quality=95, optimize=True)
 
 
 def make_scene(product_name: str, image_path: Path, similar_images: list[dict], output: Path):
@@ -620,18 +648,13 @@ def main():
         pass
 
     trending_topic = str(product.get("trending_topic") or "").strip()
-    trend_narration = (
-        f"Este produto também corresponde ao assunto em alta no Google Trends: {trending_topic}. "
-        if trending_topic else ""
-    )
     narration = (
         f"Conheça: {name}. "
-        f"Este produto aparece na categoria {keyword}. {trend_narration}{benefit} "
+        f"{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
         "Para ver todos os detalhes e comprar, acesse o link que está na descrição deste vídeo. "
-        "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos. "
-        "Este é um link de afiliado e podemos receber uma comissão, sem custo adicional para você."
+        "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
 
     title = name[:100]
@@ -649,7 +672,6 @@ def main():
         f"👉 {affiliate_url}",
         "",
         f"Conheça {name}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
-        *([f"Assunto relacionado em alta no Google Trends Brasil: {trending_topic}."] if trending_topic else []),
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):
@@ -704,7 +726,7 @@ def main():
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
     render_story_video(story_slides, audio, subtitles, video, duration)
-    make_product_thumbnail(scene, name, thumbnail)
+    make_product_thumbnail(image_path, name, thumbnail)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
