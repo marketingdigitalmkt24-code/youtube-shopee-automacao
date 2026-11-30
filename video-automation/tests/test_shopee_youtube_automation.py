@@ -91,20 +91,27 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
 
             page = FakeResponse(
                 "https://shopee.com.br/product/123/456",
-                text='<script>{"images":["https://down-br.img.susercontent.com/file/gallery-photo-1"]}</script>',
+                text='<script>{"images":["gallery-photo-1","gallery-photo-2"]}</script>',
             )
-            photo = FakeResponse(
+            photo1 = FakeResponse(
                 "https://down-br.img.susercontent.com/file/gallery-photo-1",
                 content=image_bytes, content_type="image/jpeg",
             )
-            with patch.object(shopee.requests, "get", side_effect=[page, photo]) as request:
+            photo2_buffer = io.BytesIO()
+            Image.new("RGB", (600, 600), (220, 150, 100)).save(photo2_buffer, format="JPEG")
+            photo2 = FakeResponse(
+                "https://down-br.img.susercontent.com/file/gallery-photo-2",
+                content=photo2_buffer.getvalue(), content_type="image/jpeg",
+            )
+            with patch.object(shopee.requests, "get", side_effect=[page, photo1, photo2]) as request:
                 gallery = shopee.fetch_product_gallery_images(
                     "https://shopee.com.br/product/123/456", "456", output_dir, primary
                 )
-            self.assertEqual(len(gallery), 2)
+            self.assertEqual(len(gallery), 3)
             self.assertEqual(gallery[0], primary)
             self.assertTrue(gallery[1].is_file())
-            self.assertEqual(request.call_count, 2)
+            self.assertTrue(gallery[2].is_file())
+            self.assertEqual(request.call_count, 3)
 
     def test_product_gallery_rejects_non_shopee_product_urls(self):
         with tempfile.TemporaryDirectory() as folder:
