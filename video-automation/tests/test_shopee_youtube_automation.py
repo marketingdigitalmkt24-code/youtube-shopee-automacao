@@ -60,9 +60,9 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             subtitles = Path(directory) / "voice.srt"
             subtitles.write_text("1\n00:00:00,000 --> 00:00:03,000\nNa categoria air fryer, conheça o produto.\n", encoding="utf-8")
             keyword = "air fryer"
-            shopee.validate_spoken_keyword(subtitles, {"primary_keyword": keyword, "spoken_keyword": keyword})
+            upload_youtube.validate_spoken_keyword(subtitles, {"primary_keyword": keyword, "spoken_keyword": keyword})
             with self.assertRaisesRegex(RuntimeError, "não aparece na legenda"):
-                shopee.validate_spoken_keyword(subtitles, {"primary_keyword": "keyword ausente", "spoken_keyword": "keyword ausente"})
+                upload_youtube.validate_spoken_keyword(subtitles, {"primary_keyword": "keyword ausente", "spoken_keyword": "keyword ausente"})
 
     def test_money_formatting(self):
         self.assertEqual(shopee.money(1234.5), "R$ 1.234,50")
