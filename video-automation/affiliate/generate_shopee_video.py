@@ -125,6 +125,37 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
     return name[:180].strip() or "Produto Shopee"
 
 
+
+def build_display_product_name(value: str, max_chars: int = 52) -> str:
+    """Create a short human-readable product label, not a copy of the seller's SEO title."""
+    name = unicodedata.normalize("NFKC", str(value or "")).strip()
+    name = re.sub(
+        r"(?i)\\b\\d+(?:[,.]\\d+)?\\s*(?:cm|mm|metros?|m|kg|g|ml|l|litros?|polegadas?)"
+        r"(?:\\s*[*x×]\\s*\\d+(?:[,.]\\d+)?\\s*(?:cm|mm|m|kg|g|ml|l|litros?))*",
+        " ", name,
+    )
+    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
+    normalized = unicodedata.normalize("NFKD", name.lower())
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    tokens = re.findall(r"[a-z0-9]+", normalized)
+    # Put the actual product identity first when sellers bury it after generic SEO filler.
+    if "lupa" in tokens and ("celular" in tokens or "tela" in tokens):
+        return "Lupa 3D para Tela de Celular" if "3d" in tokens else "Lupa para Tela de Celular"
+    if "amplificador" in tokens and "celular" in tokens and "lupa" in tokens:
+        return "Lupa 3D para Tela de Celular" if "3d" in tokens else "Lupa para Tela de Celular"
+    # Preserve the opening phrase, but cap it at a mobile-readable length.
+    words_list = name.split()
+    compact = ""
+    for word in words_list:
+        candidate = (compact + " " + word).strip()
+        if len(candidate) > max_chars:
+            break
+        compact = candidate
+    if compact and len(compact) < len(name):
+        compact = compact.rstrip(" -–—|,.;:/")
+    return compact or name[:max_chars].rstrip() or "Produto Shopee"
+
+
 def infer_product_category(product_name: str, source_keyword: str) -> str:
     """Prefer product-title evidence over a broad API search bucket."""
     tokens = words(product_name)
@@ -631,12 +662,13 @@ async def make_audio(text: str, path: Path):
 
 
 def build_product_keyword_intro(name: str, keyword: str) -> str:
-    return f"Na categoria {str(keyword).strip()}, conheça: {str(name).strip()}."
+    display_name = build_display_product_name(name)
+    return f"Na categoria {str(keyword).strip()}, conheça: {display_name}."
 
 
 def build_product_seo_title(name: str, keyword: str) -> str:
-    """Keep the exact product/category search phrase in the title without losing the product identity."""
-    name = str(name).strip()
+    """Use a short product label plus the category keyword, never the full seller listing title."""
+    name = build_display_product_name(name)
     keyword = str(keyword).strip()
     if not keyword:
         return name[:100]
@@ -688,6 +720,9 @@ def main():
     name = clean_product_name(original_name, str(product.get("shop_name") or ""))
     source_keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
     keyword = infer_product_category(name, source_keyword)
+    display_name = build_display_product_name(name)
+    if len(name) > len(display_name):
+        print(f"PRODUCT_DISPLAY_NAME_COMPACTED: {name[:120]!r} -> {display_name!r}", flush=True)
     gallery_images = fetch_product_gallery_images(
         str(product.get("product_url") or ""), item_id, day, image_path, max_images=8
     )
@@ -730,7 +765,7 @@ def main():
 
     trending_topic = str(product.get("trending_topic") or "").strip()
     narration = (
-        f"{build_product_keyword_intro(name, keyword)} "
+        f"{build_product_keyword_intro(display_name, keyword)} "
         f"{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
@@ -738,7 +773,7 @@ def main():
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
 
-    title = build_product_seo_title(name, keyword)
+    title = build_product_seo_title(display_name, keyword)
     research = research_keyword(f"{name} {keyword}", "shopee")
 
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
@@ -748,12 +783,12 @@ def main():
             site_url = feed_url.removesuffix("/api/youtube-products")
 
     description_parts = [
-        name,
+        display_name,
         "",
         "🛒🔥 COMPRE AQUI — LINK OFICIAL DE AFILIADO:",
         f"👉 {affiliate_url}",
         "",
-        f"Conheça {name}, na categoria {keyword}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
+        f"Conheça {display_name}, na categoria {keyword}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):
@@ -783,7 +818,7 @@ def main():
     description = "\n".join(description_parts)
 
     tag_candidates = [
-        name, f"{name} shopee", keyword, "shopee", "achadinhos shopee",
+        display_name, f"{display_name} shopee", keyword, "shopee", "achadinhos shopee",
         "produtos shopee", "compras online", "ofertas online",
         *sorted(words(name)),
         *sorted(words(keyword)),
@@ -792,13 +827,13 @@ def main():
 
     scene = day / f"{stem}-scene.jpg"
     story_slides = make_story_slides(
-        name, keyword, image_path, similar_images, day, benefit, gallery_images=visual_images
+        display_name, keyword, image_path, similar_images, day, benefit, gallery_images=visual_images
     )
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
     thumbnail = day / f"{stem}.jpg"
-    make_scene(name, image_path, similar_images, scene)
+    make_scene(display_name, image_path, similar_images, scene)
     asyncio.run(make_audio(narration, audio))
     probe = __import__("subprocess").run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -808,7 +843,7 @@ def main():
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
     render_story_video(story_slides, audio, subtitles, video, duration)
-    make_product_thumbnail(image_path, name, thumbnail, product_visuals=visual_images)
+    make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
@@ -821,6 +856,7 @@ def main():
         "trending_topic": trending_topic or None,
         "trend_match_terms": product.get("trend_match_terms", []),
         "original_product_name": original_name,
+        "display_product_name": display_name,
         "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "product_gallery_images_used": len(gallery_images),
         "product_visual_variants_used": len(visual_images),
