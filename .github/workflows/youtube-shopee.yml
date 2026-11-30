@@ -69,9 +69,6 @@ jobs:
           if requested:
               slot = int(requested)
               should_publish = True
-          elif os.getenv("EVENT_NAME") == "workflow_dispatch":
-              slot = 1
-              should_publish = True
           else:
               # Fixed publishing schedule agreed for the Achadinhos channel (São Paulo).
               # GitHub scheduled events can start late, so accept runs up to 60 minutes
