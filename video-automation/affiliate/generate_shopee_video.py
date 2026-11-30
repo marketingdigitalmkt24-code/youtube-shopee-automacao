@@ -636,6 +636,16 @@ def main():
         "ferramentas": "Pode apoiar tarefas do dia a dia; confira especificações e uso indicado.",
         "moda": "Confira medidas, material e caimento nas informações do anúncio.",
         "utilidades domésticas": "Pode facilitar pequenas tarefas e trazer praticidade para casa.",
+        "celulares e acessórios": "Confira compatibilidade, conexões e recursos antes de escolher.",
+        "informática": "Confira especificações e compatibilidade com seus equipamentos.",
+        "áudio e vídeo": "Veja os recursos de áudio e imagem e confira a compatibilidade.",
+        "esportes e lazer": "Uma opção para acompanhar atividades, treinos e momentos de lazer.",
+        "brinquedos": "Confira a faixa etária recomendada, materiais e orientações de segurança.",
+        "bebês e crianças": "Confira idade indicada, medidas e orientações de segurança no anúncio.",
+        "papelaria": "Uma opção prática para estudos, escritório e organização.",
+        "automotivo": "Confira modelo, ano e compatibilidade com seu veículo.",
+        "jardinagem": "Pode ajudar nos cuidados com plantas e na manutenção do jardim.",
+        "saúde e cuidados pessoais": "Confira as características, instruções e indicação de uso do produto.",
     }
     benefit = highlights.get(keyword.lower(), "Veja como este produto pode se encaixar na sua rotina.")
     rating = product.get("rating")
