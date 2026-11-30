@@ -134,7 +134,7 @@ def build_display_product_name(value: str, max_chars: int = 52) -> str:
         r"(?:\\s*[*x×]\\s*\\d+(?:[,.]\\d+)?\\s*(?:cm|mm|m|kg|g|ml|l|litros?))*",
         " ", name,
     )
-    name = re.sub(r"\\s+", " ", name).strip(" -–—|,.;:/")
+    name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
     normalized = unicodedata.normalize("NFKD", name.lower())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
     tokens = re.findall(r"[a-z0-9]+", normalized)
