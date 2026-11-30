@@ -61,6 +61,10 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             shopee.infer_product_category("Coleira para cachorro", "pet"),
             "pet",
         )
+        self.assertEqual(
+            shopee.infer_product_category("Parafusadeira Furadeira 1X Bateria 25V", "moda"),
+            "ferramentas",
+        )
 
     def test_shopee_seo_title_uses_short_product_label_not_full_listing_name(self):
         seller_title = "Amplificador De Imagem Da Tela Do Celular Lupa 3D 21,6CM*16,6CM*2,7CM"
