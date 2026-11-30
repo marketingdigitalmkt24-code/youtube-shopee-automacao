@@ -40,10 +40,11 @@ def build_payload(keyword: str, sort_type: int = 2) -> str:
     """Build an official productOfferV2 query; 1=relevance/latest, 2=sales."""
     if sort_type not in (1, 2):
         raise ValueError("sort_type deve ser 1 (recentes) ou 2 (mais vendidos).")
-    safe = keyword[:60]
+    safe = keyword[:60].strip()
+    filters = f"keyword: {json.dumps(safe, ensure_ascii=False)}, " if safe else ""
     query = (
-        "{ productOfferV2(keyword: " + json.dumps(safe, ensure_ascii=False)
-        + f", listType: 0, sortType: {sort_type}, page: 1, limit: 50) {{ nodes {{ "
+        "{ productOfferV2(" + filters
+        + f"listType: 0, sortType: {sort_type}, page: 1, limit: 50) {{ nodes {{ "
         "itemId shopId productName imageUrl productLink offerLink "
         "priceMin priceMax sales ratingStar commissionRate shopName "
         "} pageInfo { page limit hasNextPage } } }"
@@ -192,45 +193,65 @@ def fetch_trending_products(app_id: str, app_secret: str, limit: int = 10) -> tu
 
 
 def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 2) -> list[dict]:
-    payload = build_payload(keyword, sort_type=sort_type)
+    # Search by category first. If Shopee's GraphQL backend returns its generic
+    # 10000 System Error for a keyword query, retry with the same official
+    # productOfferV2 endpoint and filters but without keyword; this keeps the
+    # publication flowing with real affiliate offers rather than aborting.
+    payloads = [(build_payload(keyword, sort_type=sort_type), keyword)]
+    if keyword.strip():
+        payloads.append((build_payload("", sort_type=sort_type), keyword))
     last_error = None
-    for attempt in range(5):
-        timestamp = int(time.time())
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": (
-                f"SHA256 Credential={app_id}, Timestamp={timestamp}, "
-                f"Signature={signature(app_id, timestamp, payload, app_secret)}"
-            ),
-        }
-        try:
-            response = requests.post(ENDPOINT, data=payload.encode("utf-8"), headers=headers, timeout=20)
-            if response.status_code == 429 or response.status_code >= 500:
-                if attempt < 4:
+    for payload_index, (payload, result_keyword) in enumerate(payloads):
+        attempts = 3 if payload_index == 0 else 5
+        for attempt in range(attempts):
+            timestamp = int(time.time())
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": (
+                    f"SHA256 Credential={app_id}, Timestamp={timestamp}, "
+                    f"Signature={signature(app_id, timestamp, payload, app_secret)}"
+                ),
+            }
+            try:
+                response = requests.post(ENDPOINT, data=payload.encode("utf-8"), headers=headers, timeout=20)
+                if response.status_code == 429 or response.status_code >= 500:
+                    if attempt < attempts - 1:
+                        time.sleep(0.8 * (2 ** attempt))
+                        continue
+                response.raise_for_status()
+                root = response.json()
+                errors = root.get("errors") if isinstance(root, dict) else None
+                if errors:
+                    messages = [str(item.get("message", "erro")) for item in errors]
+                    message = " | ".join(messages)
+                    if "system error" in message.lower():
+                        if attempt < attempts - 1:
+                            time.sleep(1.0 * (2 ** attempt))
+                            continue
+                        if payload_index == 0 and len(payloads) > 1:
+                            print("SHOPEE_KEYWORD_QUERY_FALLBACK: repetição sem keyword após System Error.")
+                            break
+                    raise RuntimeError("Shopee API recusou a consulta: " + message)
+                products = normalize_products(root, result_keyword)
+                if not products:
+                    if payload_index == 0 and len(payloads) > 1:
+                        print("SHOPEE_KEYWORD_QUERY_FALLBACK: busca por categoria sem ofertas.")
+                        break
+                    raise RuntimeError(f"A Shopee não retornou ofertas válidas para a busca: {keyword}")
+                if payload_index == 1:
+                    print(f"SHOPEE_GLOBAL_OFFERS_FALLBACK_OK: {len(products)} ofertas reais; categoria solicitada={keyword}")
+                return products
+            except (requests.RequestException, ValueError) as error:
+                last_error = error
+                if attempt < attempts - 1:
                     time.sleep(0.8 * (2 ** attempt))
                     continue
-            response.raise_for_status()
-            root = response.json()
-            # The Affiliate API occasionally returns a transient GraphQL "System Error".
-            # Retry that server-side condition just like HTTP 5xx/429 responses.
-            errors = root.get("errors") if isinstance(root, dict) else None
-            if errors:
-                messages = [str(item.get("message", "erro")) for item in errors]
-                message = " | ".join(messages)
-                if "system error" in message.lower() and attempt < 4:
-                    time.sleep(1.0 * (2 ** attempt))
-                    continue
-                raise RuntimeError("Shopee API recusou a consulta: " + message)
-            products = normalize_products(root, keyword)
-            if not products:
-                raise RuntimeError(f"A Shopee não retornou ofertas válidas para a busca: {keyword}")
-            return products
-        except (requests.RequestException, ValueError, RuntimeError) as error:
-            last_error = error
-            if attempt < 4 and isinstance(error, requests.RequestException):
-                time.sleep(0.8 * (2 ** attempt))
-                continue
-            raise
+                if payload_index == 0 and len(payloads) > 1:
+                    break
+                raise
+            except RuntimeError as error:
+                last_error = error
+                raise
     raise RuntimeError(f"Falha na API oficial da Shopee: {last_error}")
 
 
