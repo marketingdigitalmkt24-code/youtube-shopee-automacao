@@ -59,6 +59,24 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertTrue(video.is_file())
             self.assertGreater(video.stat().st_size, 100_000)
 
+    def test_thumbnail_is_product_first_and_1280x720(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder)
+            product = output_dir / "product.jpg"
+            thumbnail = output_dir / "thumbnail.jpg"
+            Image.new("RGB", (700, 700), (210, 90, 40)).save(product)
+            shopee.make_product_thumbnail(product, "Garrafa térmica inox", thumbnail)
+            with Image.open(thumbnail) as result:
+                self.assertEqual(result.size, (1280, 720))
+                self.assertEqual(result.format, "JPEG")
+
+    def test_narration_does_not_disclose_trends_or_affiliate_commission(self):
+        source = (ROOT / "video-automation" / "affiliate" / "generate_shopee_video.py").read_text(encoding="utf-8")
+        narration_block = source.split("    narration = (", 1)[1].split("\n    )", 1)[0].lower()
+        self.assertNotIn("google trends", narration_block)
+        self.assertNotIn("comissão", narration_block)
+        self.assertNotIn("afiliado", narration_block)
+
     def test_clean_product_name_removes_seller_kit_disclaimer(self):
         self.assertEqual(
             shopee.clean_product_name("Conjunto de relógio e joias, Kit's podem conter colar, pulseira, brincos e anel(NÃO ACOMPANHA C..."),
