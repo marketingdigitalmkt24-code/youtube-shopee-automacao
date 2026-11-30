@@ -449,7 +449,7 @@ def make_product_thumbnail(product_image: Path, product_name: str, output: Path)
         else:
             break
     if lines:
-        draw.rounded_rectangle((58, 345, 655, 500), radius=22, fill=(255, 255, 255, 28))
+        draw.rounded_rectangle((58, 345, 655, 500), radius=22, fill=(28, 38, 58))
         for index, line in enumerate(lines[:2]):
             draw.text((82, 365 + index * 56), line, font=line_font, fill=(255, 255, 255))
     draw.rounded_rectangle((62, 565, 630, 635), radius=22, fill=(255, 179, 0))
