@@ -2,16 +2,16 @@ name: YouTube — Achadinhos Shopee
 
 on:
   schedule:
-    # Verifica a cada 30 minutos; publica apenas nos 20 horários rotativos
+    # Verifica a cada 30 minutos; publica apenas nos 10 horários rotativos
     # calculados para o dia no fuso America/Sao_Paulo.
     - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       slot:
-        description: "Horário de 1 a 20; vazio = usar o primeiro horário"
+        description: "Horário de 1 a 10; vazio = usar o primeiro horário"
         required: false
         type: choice
-        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
+        options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
       publish_public:
         description: "Publicar publicamente (desmarcado = teste privado)"
         required: false
@@ -76,7 +76,7 @@ jobs:
               # 36 half-hour candidates from 06:00 through 23:30.
               # Rotate the daily starting point by 30 minutes each calendar day.
               offset = run_date.toordinal() % 36
-              candidates = sorted({(offset + round(i * 36 / 20)) % 36 for i in range(20)})
+              candidates = sorted({(offset + round(i * 36 / 10)) % 36 for i in range(20)})
               minute_of_day = now.hour * 60 + now.minute
               candidate = (minute_of_day - 360) // 30
               aligned = minute_of_day >= 360 and minute_of_day <= 1410 and now.minute in (0, 30)
