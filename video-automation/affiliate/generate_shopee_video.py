@@ -619,9 +619,14 @@ def main():
     except (TypeError, ValueError):
         pass
 
+    trending_topic = str(product.get("trending_topic") or "").strip()
+    trend_narration = (
+        f"Este produto também corresponde ao assunto em alta no Google Trends: {trending_topic}. "
+        if trending_topic else ""
+    )
     narration = (
         f"Conheça: {name}. "
-        f"Este produto aparece na categoria {keyword}. {benefit} "
+        f"Este produto aparece na categoria {keyword}. {trend_narration}{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
         "Para ver todos os detalhes e comprar, acesse o link que está na descrição deste vídeo. "
@@ -644,6 +649,7 @@ def main():
         f"👉 {affiliate_url}",
         "",
         f"Conheça {name}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
+        *([f"Assunto relacionado em alta no Google Trends Brasil: {trending_topic}."] if trending_topic else []),
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):
@@ -706,6 +712,9 @@ def main():
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
+        "discovery_mode": feed.get("discovery_mode", "shopee_category_fallback"),
+        "trending_topic": trending_topic or None,
+        "trend_match_terms": product.get("trend_match_terms", []),
         "original_product_name": original_name,
         "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "product_gallery_images_used": len(gallery_images),
