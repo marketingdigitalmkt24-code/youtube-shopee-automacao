@@ -52,13 +52,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Install FFmpeg and fonts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
-          ffmpeg -version | head -n 1
-      - name: Install Python dependencies
-        run: python -m pip install -r video-automation/affiliate/requirements.txt
       - name: Resolve rotating São Paulo publishing schedule
         id: schedule
         env:
@@ -97,6 +90,15 @@ jobs:
               output.write(f"should_publish={'true' if should_publish else 'false'}\n")
           print(f"São Paulo: {now:%Y-%m-%d %H:%M}; slot={slot}; publish={should_publish}")
           PY
+      - name: Install FFmpeg and fonts
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+      - name: Install Python dependencies
+        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        run: python -m pip install -r video-automation/affiliate/requirements.txt
       - name: Validate required feed and YouTube secrets
         if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
