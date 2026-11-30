@@ -482,16 +482,17 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
         if index == 2 and len(available_gallery) > 1:
             # A three-panel product detail board: actual gallery photos when
             # available, otherwise three honest crops from the same source.
-            panel_width, panel_height, gap = 280, 800, 18
-            start_x, panel_y = 950, 140
-            for panel_index in range(3):
+            panel_width, panel_height, gap = 440, 420, 16
+            start_x, start_y = 950, 120
+            for panel_index in range(4):
                 panel_path = available_gallery[panel_index % len(available_gallery)]
                 with Image.open(panel_path) as source:
                     source = source.convert("RGB")
                     source.thumbnail((panel_width - 16, panel_height - 16), Image.Resampling.LANCZOS)
                     panel = Image.new("RGB", (panel_width, panel_height), (248, 248, 248))
                     panel.paste(source, ((panel_width - source.width) // 2, (panel_height - source.height) // 2))
-                panel_x = start_x + panel_index * (panel_width + gap)
+                panel_x = start_x + (panel_index % 2) * (panel_width + gap)
+                panel_y = start_y + (panel_index // 2) * (panel_height + gap)
                 canvas.paste(panel, (panel_x, panel_y))
                 draw = ImageDraw.Draw(canvas)
                 draw.rounded_rectangle(
