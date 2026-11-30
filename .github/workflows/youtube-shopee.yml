@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: "Horário de 1 a 10; vazio = detectar pelo horário local"
+        description: "Horário de 1 a 20; vazio = usar o primeiro horário"
         required: false
         type: choice
         options: ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
@@ -98,8 +98,7 @@ jobs:
           print(f"São Paulo: {now:%Y-%m-%d %H:%M}; slot={slot}; publish={should_publish}")
           PY
       - name: Validate required feed and YouTube secrets
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'  }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           set -euo pipefail
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
