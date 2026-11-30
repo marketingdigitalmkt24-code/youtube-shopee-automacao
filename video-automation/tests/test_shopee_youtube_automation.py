@@ -276,5 +276,45 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertEqual(credentials.call_args.kwargs["refresh_token"], "shopee-only-token")
 
 
+
+    def test_google_trends_rss_extracts_unique_brazil_topics(self):
+        class FakeResponse:
+            content = b"""<rss><channel><item><title>air fryer</title></item><item><title>air fryer</title></item><item><title>fone bluetooth</title></item></channel></rss>"""
+            def raise_for_status(self):
+                return None
+        with patch.object(feed.requests, "get", return_value=FakeResponse()) as request:
+            topics = feed.fetch_google_trends("BR", limit=2)
+        self.assertEqual(topics, ["air fryer", "fone bluetooth"])
+        self.assertEqual(request.call_args.kwargs["params"], {"geo": "BR"})
+
+    def test_google_trends_only_selects_products_matching_the_trend(self):
+        matching = {
+            "item_id": "123", "name": "Air Fryer Digital 5 Litros",
+            "sales": 950, "commission_rate": 0.08,
+            "affiliate_url": "https://shopee.com.br/affiliate/123",
+        }
+        unrelated = {
+            "item_id": "456", "name": "Capa para celular",
+            "sales": 5000, "commission_rate": 0.10,
+            "affiliate_url": "https://shopee.com.br/affiliate/456",
+        }
+        with patch.object(feed, "fetch_google_trends", return_value=["air fryer"]), patch.object(
+            feed, "fetch_products", return_value=[matching.copy(), unrelated.copy()]
+        ):
+            products, checked = feed.fetch_trending_products("id", "secret", limit=1)
+        self.assertEqual(checked, ["air fryer"])
+        self.assertEqual([p["item_id"] for p in products], ["123"])
+        self.assertEqual(products[0]["trending_topic"], "air fryer")
+        self.assertEqual(products[0]["discovery_source"], "Google Trends BR + Shopee Affiliate API")
+
+    def test_trend_products_are_ranked_by_shopee_sales(self):
+        first = {"item_id": "1", "name": "fone bluetooth sem fio", "sales": 10, "commission_rate": 0.2}
+        second = {"item_id": "2", "name": "fone bluetooth premium", "sales": 500, "commission_rate": 0.05}
+        with patch.object(feed, "fetch_google_trends", return_value=["fone bluetooth"]), patch.object(
+            feed, "fetch_products", return_value=[first, second]
+        ):
+            products, _ = feed.fetch_trending_products("id", "secret", limit=1)
+        self.assertEqual(products[0]["item_id"], "2")
+
 if __name__ == "__main__":
     unittest.main()
