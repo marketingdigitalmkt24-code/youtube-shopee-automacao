@@ -23,7 +23,7 @@ from video_common import (
     render_video, make_thumbnail, used_content_ids,
 )
 
-SCHEDULE = [(6, 0), (6, 30), (7, 0), (7, 30), (8, 0), (8, 30), (9, 0), (9, 30), (10, 0), (10, 30), (11, 0), (11, 30), (12, 0), (12, 30), (13, 0), (13, 30), (14, 0), (14, 30), (15, 0), (15, 30)]
+SCHEDULE = [(6, 0), (8, 0), (10, 0), (12, 0), (14, 0), (16, 0), (18, 0), (20, 0), (22, 0), (23, 30)]
 OUT = Path("video-automation/output/affiliate/shopee")
 VOICE = os.getenv("AFFILIATE_TTS_VOICE", "pt-BR-AntonioNeural")
 OPENVERSE_API = "https://api.openverse.org/v1/images/"
@@ -579,7 +579,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--products-json", type=Path, required=True)
     parser.add_argument("--date", default=datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat())
-    parser.add_argument("--slot", type=int, choices=range(1, 21), default=None)
+    parser.add_argument("--slot", type=int, choices=range(1, 11), default=None)
     args = parser.parse_args()
     slot = args.slot or current_slot()
     feed = json.loads(args.products_json.read_text(encoding="utf-8"))
