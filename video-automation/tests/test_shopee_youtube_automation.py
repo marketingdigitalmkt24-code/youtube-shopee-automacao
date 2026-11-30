@@ -68,6 +68,55 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             "Cafeteira Marília",
         )
 
+    def test_public_product_gallery_downloads_only_shopee_cdn_images(self):
+        import io
+
+        with tempfile.TemporaryDirectory() as folder:
+            output_dir = Path(folder)
+            primary = output_dir / "primary.jpg"
+            Image.new("RGB", (500, 500), (230, 230, 230)).save(primary)
+            image_buffer = io.BytesIO()
+            Image.new("RGB", (600, 600), (120, 180, 220)).save(image_buffer, format="JPEG")
+            image_bytes = image_buffer.getvalue()
+
+            class FakeResponse:
+                def __init__(self, url, text="", content=b"", content_type="text/html"):
+                    self.url = url
+                    self.text = text
+                    self.content = content
+                    self.headers = {"Content-Type": content_type}
+
+                def raise_for_status(self):
+                    return None
+
+            page = FakeResponse(
+                "https://shopee.com.br/product/123/456",
+                text='<script>{"images":["https://down-br.img.susercontent.com/file/gallery-photo-1"]}</script>',
+            )
+            photo = FakeResponse(
+                "https://down-br.img.susercontent.com/file/gallery-photo-1",
+                content=image_bytes, content_type="image/jpeg",
+            )
+            with patch.object(shopee.requests, "get", side_effect=[page, photo]) as request:
+                gallery = shopee.fetch_product_gallery_images(
+                    "https://shopee.com.br/product/123/456", "456", output_dir, primary
+                )
+            self.assertEqual(len(gallery), 2)
+            self.assertEqual(gallery[0], primary)
+            self.assertTrue(gallery[1].is_file())
+            self.assertEqual(request.call_count, 2)
+
+    def test_product_gallery_rejects_non_shopee_product_urls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            primary = Path(folder) / "primary.jpg"
+            Image.new("RGB", (500, 500), (230, 230, 230)).save(primary)
+            with patch.object(shopee.requests, "get") as request:
+                gallery = shopee.fetch_product_gallery_images(
+                    "https://example.com/product/123", "123", Path(folder), primary
+                )
+            self.assertEqual(gallery, [primary])
+            request.assert_not_called()
+
     def test_licensed_image_search_uses_openverse_and_commons_fallback(self):
         class EmptyResponse:
             def raise_for_status(self):
