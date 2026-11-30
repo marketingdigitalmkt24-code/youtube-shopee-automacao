@@ -28,9 +28,10 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             output_dir = Path(folder)
             product_image = output_dir / "product.jpg"
             Image.new("RGB", (900, 900), (230, 230, 230)).save(product_image)
+            visual_variants = shopee.create_product_visual_variants(product_image, output_dir)
             slides = shopee.make_story_slides(
                 "Produto de teste", "cozinha", product_image, [], output_dir,
-                "Pode trazer praticidade para a rotina."
+                "Pode trazer praticidade para a rotina.", gallery_images=visual_variants
             )
             self.assertEqual(len(slides), 4)
             audio = output_dir / "silent.wav"
@@ -78,6 +79,11 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertEqual(variants[0], primary)
             self.assertTrue(all(path.is_file() for path in variants))
             self.assertEqual(len({path.name for path in variants}), 4)
+            dimensions = []
+            for path in variants:
+                with Image.open(path) as image:
+                    dimensions.append(image.size)
+            self.assertEqual(len(set(dimensions)), 4)
 
     def test_public_product_gallery_downloads_only_shopee_cdn_images(self):
         import io
