@@ -43,7 +43,7 @@ def build_payload(keyword: str, sort_type: int = 2) -> str:
     safe = keyword[:60]
     query = (
         "{ productOfferV2(keyword: " + json.dumps(safe, ensure_ascii=False)
-        + f", page: 1, limit: 50, sortType: {sort_type}) {{ nodes {{ "
+        + f", listType: 0, sortType: {sort_type}, page: 1, limit: 50) {{ nodes {{ "
         "itemId shopId productName imageUrl productLink offerLink "
         "priceMin priceMax sales ratingStar commissionRate shopName "
         "} pageInfo { page limit hasNextPage } } }"
