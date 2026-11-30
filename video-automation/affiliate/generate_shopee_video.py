@@ -260,6 +260,89 @@ def search_similar_images(product_name: str, official_image: Path, output_dir: P
     return downloaded
 
 
+def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Path, primary_image: Path, max_images: int = 8) -> list[Path]:
+    """Fetch additional public gallery images from the official Shopee product page.
+
+    This uses an ordinary unauthenticated HTTPS page request only: no cookies,
+    account session, private endpoints, or anti-bot bypass. If the page does not
+    expose usable gallery assets, the official Affiliate API image remains the fallback.
+    """
+    from urllib.parse import urlparse, urlunparse
+
+    allowed_page_host = lambda host: host == "shopee.com.br" or host.endswith(".shopee.com.br")
+    parsed = urlparse(str(product_url or ""))
+    if parsed.scheme != "https" or not allowed_page_host((parsed.hostname or "").lower()):
+        print("PRODUCT_GALLERY_SKIPPED: URL do anúncio ausente ou fora do domínio oficial.")
+        return [primary_image]
+
+    try:
+        response = requests.get(
+            product_url, headers={"User-Agent": "Mozilla/5.0 (compatible; ShopeeAffiliateVideo/1.0)"},
+            timeout=18, allow_redirects=True,
+        )
+        response.raise_for_status()
+        final = urlparse(response.url)
+        if final.scheme != "https" or not allowed_page_host((final.hostname or "").lower()):
+            print("PRODUCT_GALLERY_SKIPPED: redirecionamento para domínio não permitido.")
+            return [primary_image]
+        page = html.unescape(response.text).replace("\\/", "/").replace("\\u002F", "/")
+    except (requests.RequestException, ValueError, AttributeError) as error:
+        print(f"PRODUCT_GALLERY_UNAVAILABLE: {type(error).__name__}; usando imagem principal.")
+        return [primary_image]
+
+    # The page may expose gallery assets in JSON state or image markup. Only
+    # Shopee's public image CDN and Shopee's own image host are accepted.
+    candidates = re.findall(r"https?://[^\\"'<>\\s]+", page)
+    urls = []
+    for candidate in candidates:
+        candidate = candidate.rstrip("),;")
+        parsed_image = urlparse(candidate)
+        host = (parsed_image.hostname or "").lower()
+        allowed_image_host = host.endswith(".susercontent.com") or host == "susercontent.com" or host == "cf.shopee.com.br"
+        if parsed_image.scheme != "https" or not allowed_image_host:
+            continue
+        if "/file/" not in parsed_image.path:
+            continue
+        clean_url = urlunparse((parsed_image.scheme, parsed_image.netloc, parsed_image.path, "", "", ""))
+        if clean_url not in urls:
+            urls.append(clean_url)
+
+    # Shopee product IDs are not consistently encoded in CDN filenames. Keep
+    # the first assets exposed by the product page, which normally follow the
+    # product's own gallery before recommendation modules.
+    gallery = [primary_image]
+    seen_hashes = set()
+    try:
+        seen_hashes.add(__import__("hashlib").sha256(primary_image.read_bytes()).hexdigest())
+    except OSError:
+        pass
+    for index, url in enumerate(urls[:max_images * 3], start=1):
+        if len(gallery) >= max_images:
+            break
+        target = output_dir / f"product-gallery-{index}.jpg"
+        try:
+            image_response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=18)
+            image_response.raise_for_status()
+            if not image_response.headers.get("Content-Type", "").lower().startswith("image/"):
+                continue
+            payload = image_response.content
+            digest = __import__("hashlib").sha256(payload).hexdigest()
+            if digest in seen_hashes:
+                continue
+            target.write_bytes(payload)
+            with Image.open(target) as check:
+                if check.width < 200 or check.height < 200:
+                    target.unlink(missing_ok=True)
+                    continue
+                check.verify()
+            seen_hashes.add(digest)
+            gallery.append(target)
+        except (requests.RequestException, OSError, ValueError):
+            target.unlink(missing_ok=True)
+    print(f"PRODUCT_GALLERY_IMAGES: {len(gallery)} | official Shopee listing")
+    return gallery
+
+
 def make_product_thumbnail(scene: Path, product_name: str, output: Path):
     with Image.open(scene) as source:
         image = source.convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
@@ -332,7 +415,7 @@ def make_scene(product_name: str, image_path: Path, similar_images: list[dict], 
 
 
 
-def make_story_slides(product_name: str, keyword: str, image_path: Path, similar_images: list[dict], output_dir: Path, benefit: str) -> list[Path]:
+def make_story_slides(product_name: str, keyword: str, image_path: Path, similar_images: list[dict], output_dir: Path, benefit: str, gallery_images: list[Path] | None = None) -> list[Path]:
     """Create a short product-story storyboard using the official listing image."""
     slides = []
     scenes = [
@@ -350,10 +433,13 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
         draw_wrapped(draw, headline, 112, 240, headline_font, (255, 255, 255), 690, 18, 7)
         draw_wrapped(draw, subline, 112, 810, get_font(30, False), (220, 228, 238), 690, 12, 3)
 
-        visual_path = image_path
-        if index == 2 and similar_images:
+        available_gallery = gallery_images or [image_path]
+        visual_path = available_gallery[index % len(available_gallery)]
+        # If the public listing exposes only its main photo, retain the previous
+        # licensed supplementary-image fallback for later scenes.
+        if len(available_gallery) == 1 and index == 2 and similar_images:
             visual_path = Path(similar_images[0]["path"])
-        elif index == 3 and len(similar_images) > 1:
+        elif len(available_gallery) == 1 and index == 3 and len(similar_images) > 1:
             visual_path = Path(similar_images[1]["path"])
         with Image.open(visual_path) as source:
             source = source.convert("RGB")
@@ -444,6 +530,9 @@ def main():
     original_name = str(product["name"]).strip()
     name = clean_product_name(original_name, str(product.get("shop_name") or ""))
     keyword = str(product.get("keyword") or "ofertas e produtos online").strip()
+    gallery_images = fetch_product_gallery_images(
+        str(product.get("product_url") or ""), item_id, day, image_path, max_images=8
+    )
     similar_images = search_similar_images(name, image_path, day)
 
     highlights = {
@@ -530,7 +619,9 @@ def main():
     tags = list(dict.fromkeys(tag.strip() for tag in tag_candidates if tag.strip()))[:20]
 
     scene = day / f"{stem}-scene.jpg"
-    story_slides = make_story_slides(name, keyword, image_path, similar_images, day, benefit)
+    story_slides = make_story_slides(
+        name, keyword, image_path, similar_images, day, benefit, gallery_images=gallery_images
+    )
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
@@ -555,6 +646,7 @@ def main():
         "affiliate_url": affiliate_url, "source": feed["source"],
         "original_product_name": original_name,
         "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
+        "product_gallery_images_used": len(gallery_images),
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
