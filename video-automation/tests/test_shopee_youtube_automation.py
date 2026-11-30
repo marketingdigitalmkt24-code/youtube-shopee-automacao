@@ -26,7 +26,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertEqual(
             shopee.SCHEDULE,
             [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0),
-             (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30)],
+             (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30), (16, 30)],
         )
         workflow = (ROOT / ".github" / "workflows" / "youtube-shopee.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "*/5 * * * *"', workflow)
