@@ -575,6 +575,10 @@ async def make_audio(text: str, path: Path):
     await edge_tts.Communicate(text, VOICE, rate="+3%").save(str(path))
 
 
+def build_product_keyword_intro(name: str, keyword: str) -> str:
+    return f"Na categoria {str(keyword).strip()}, conheça: {str(name).strip()}."
+
+
 def build_product_seo_title(name: str, keyword: str) -> str:
     """Keep the exact product/category search phrase in the title without losing the product identity."""
     name = str(name).strip()
@@ -671,7 +675,7 @@ def main():
 
     trending_topic = str(product.get("trending_topic") or "").strip()
     narration = (
-        f"Na categoria {keyword}, conheça: {name}. "
+        "f{build_product_keyword_intro(name, keyword)} "
         f"{benefit} "
         "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
@@ -752,7 +756,7 @@ def main():
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
-        "content_type": "shopee_product", "title": title, "description": description,
+        "content_type": "shopee_product", "title": title, "primary_keyword": keyword, "spoken_keyword": keyword, "description": description,
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
