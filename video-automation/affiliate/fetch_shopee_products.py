@@ -78,6 +78,72 @@ def normalize_products(root: dict, keyword: str) -> list[dict]:
     return products
 
 
+
+def trend_tokens(value: str) -> set[str]:
+    import re
+    import unicodedata
+    normalized = unicodedata.normalize("NFKD", str(value or "").lower())
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    stop = {"com", "para", "por", "uma", "mais", "como", "que", "the", "and", "vs", "x"}
+    return {word for word in re.findall(r"[a-z0-9]{3,}", normalized) if word not in stop and not word.isdigit()}
+
+
+def fetch_google_trends(country: str = "BR", limit: int = 5) -> list[str]:
+    """Read Google's public Trending Now RSS feed without paid API access."""
+    import xml.etree.ElementTree as ET
+    response = requests.get(
+        "https://trends.google.com/trending/rss", params={"geo": country},
+        headers={"User-Agent": "Mozilla/5.0 (compatible; ShopeeTrendDiscovery/1.0)"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    root = ET.fromstring(response.content)
+    topics, seen = [], set()
+    for item in root.findall(".//item"):
+        title = (item.findtext("title") or "").strip()
+        if not title or title.casefold() in seen or not trend_tokens(title):
+            continue
+        seen.add(title.casefold())
+        topics.append(title)
+        if len(topics) >= max(1, limit * 3):
+            break
+    return topics
+
+
+def fetch_trending_products(app_id: str, app_secret: str, limit: int = 5) -> tuple[list[dict], list[str]]:
+    """Cross-check current Brazil trends against real Shopee affiliate offers."""
+    topics = fetch_google_trends("BR", limit=limit)
+    candidates, checked = [], []
+    for topic in topics[:limit]:
+        checked.append(topic)
+        try:
+            offers = fetch_products(topic, app_id, app_secret)
+        except (RuntimeError, requests.RequestException, ValueError):
+            continue
+        topic_words = trend_tokens(topic)
+        for product in offers:
+            overlap = topic_words & trend_tokens(product.get("name", ""))
+            if not overlap:
+                continue
+            product["trending_topic"] = topic
+            product["discovery_source"] = "Google Trends BR + Shopee Affiliate API"
+            product["trend_match_terms"] = sorted(overlap)
+            try:
+                sales = float(product.get("sales") or 0)
+            except (TypeError, ValueError):
+                sales = 0
+            try:
+                commission = float(product.get("commission_rate") or 0)
+            except (TypeError, ValueError):
+                commission = 0
+            product["_trend_rank"] = (sales, commission, len(overlap))
+            candidates.append(product)
+    candidates.sort(key=lambda item: item.get("_trend_rank", (0, 0, 0)), reverse=True)
+    for product in candidates:
+        product.pop("_trend_rank", None)
+    return candidates, checked
+
+
 def fetch_products(keyword: str, app_id: str, app_secret: str) -> list[dict]:
     payload = build_payload(keyword)
     last_error = None
@@ -131,12 +197,18 @@ def main() -> None:
     if not app_id or not app_secret:
         raise RuntimeError("Configure os secrets SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
     keyword = KEYWORDS[args.slot - 1]
-    products = fetch_products(keyword, app_id, app_secret)
+    products, checked_trends = fetch_trending_products(app_id, app_secret, limit=5)
+    discovery_mode = "google_trends_crosschecked" if products else "shopee_category_fallback"
+    if not products:
+        print("GOOGLE_TRENDS_NO_MATCH: usando a busca por categoria da Shopee como fallback.")
+        products = fetch_products(keyword, app_id, app_secret)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "ok": True,
         "source": "Shopee Affiliate API productOfferV2",
         "keyword": keyword,
+        "discovery_mode": discovery_mode,
+        "google_trends_topics_checked": checked_trends,
         "products": products,
     }
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
