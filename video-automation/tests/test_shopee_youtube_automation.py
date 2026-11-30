@@ -239,6 +239,21 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertIn('productOfferV2(keyword: "cozinha"', payload["query"])
         self.assertIn("offerLink", payload["query"])
 
+    def test_publication_discovery_cycles_trends_best_selling_and_recent(self):
+        self.assertEqual(
+            [feed.discovery_mode_for_slot(slot) for slot in range(1, 11)],
+            ["google_trends", "best_selling", "recent", "google_trends", "best_selling",
+             "recent", "google_trends", "best_selling", "recent", "google_trends"],
+        )
+
+    def test_official_api_payload_supports_sales_and_recent_sorting(self):
+        best_selling = json.loads(feed.build_payload("cozinha", sort_type=2))
+        recent = json.loads(feed.build_payload("cozinha", sort_type=1))
+        self.assertIn("sortType: 2", best_selling["query"])
+        self.assertIn("sortType: 1", recent["query"])
+        with self.assertRaises(ValueError):
+            feed.build_payload("cozinha", sort_type=5)
+
     def test_api_response_keeps_only_real_affiliate_offers(self):
         root = {"data": {"productOfferV2": {"nodes": [
             {"itemId": "123", "productName": "Produto real", "imageUrl": "https://img.example/a.jpg", "offerLink": "https://shopee.com.br/offer", "productLink": "https://shopee.com.br/product", "priceMin": "19.90"},
