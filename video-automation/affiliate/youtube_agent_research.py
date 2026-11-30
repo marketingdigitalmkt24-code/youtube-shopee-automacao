@@ -28,7 +28,7 @@ def research_keyword(keyword: str, channel: str, max_competitors: int = 8) -> di
     No video, audio, thumbnail, transcript, or other competitor asset is downloaded.
     Data API usage is opt-in through an existing key and bounded to one search request.
     """
-    keyword = re.sub(r"\\s+", " ", str(keyword or "")).strip()[:160]
+    keyword = re.sub(r"\s+", " ", str(keyword or "")).strip()[:160]
     if not keyword:
         return {"keyword": "", "suggestions": [], "competitors": [], "source": "none"}
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
