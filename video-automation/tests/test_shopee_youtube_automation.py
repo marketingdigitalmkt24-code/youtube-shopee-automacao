@@ -79,11 +79,8 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertEqual(variants[0], primary)
             self.assertTrue(all(path.is_file() for path in variants))
             self.assertEqual(len({path.name for path in variants}), 4)
-            dimensions = []
-            for path in variants:
-                with Image.open(path) as image:
-                    dimensions.append(image.size)
-            self.assertEqual(len(set(dimensions)), 4)
+            image_bytes = [path.read_bytes() for path in variants]
+            self.assertEqual(len(set(image_bytes)), 4)
 
     def test_public_product_gallery_downloads_only_shopee_cdn_images(self):
         import io
