@@ -133,6 +133,13 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
         r"(?:\s*[*x×]\s*\d+(?:[,.]\d+)?\s*(?:metros?|polegadas?|cm|mm|m))*",
         " ", name,
     )
+    # Opções de quantidade do vendedor no início ("2/5/10 Pcs", "1 Unidade", "Kit 3 Peças")
+    # não identificam o produto e roubam o espaço do título/miniatura.
+    name = re.sub(
+        r"(?i)^\s*(?:kit\s+(?:c/\s*|com\s+|de\s+)?)?\d+(?:\s*/\s*\d+)*\s*"
+        r"(?:pcs|p[cç]s|pe[cç]as?|unidades?|unid|und|un|pares?)\b\.?\s*(?:de\s+)?",
+        "", name,
+    )
     name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
     normalized = unicodedata.normalize("NFKD", name.lower())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -168,6 +175,12 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
         compact = candidate
     if compact and len(compact) < len(name):
         compact = compact.rstrip(" -–—|,.;:/")
+        # Não terminar o título numa palavra solta ("... Case A", "... Kit de").
+        dangling = {"a", "o", "e", "de", "da", "do", "das", "dos", "com", "para", "em", "pra", "c/"}
+        parts = compact.split()
+        while len(parts) > 2 and parts[-1].casefold() in dangling:
+            parts.pop()
+        compact = " ".join(parts)
     return compact or name[:max_chars].rstrip() or "Produto Shopee"
 
 

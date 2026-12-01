@@ -319,6 +319,19 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertTrue(image_requests)
             self.assertTrue(all("fotoprincipal1" in url or "fotodetalhe22" in url for url in image_requests))
 
+    def test_display_name_drops_seller_quantity_options(self):
+        self.assertEqual(
+            shopee.build_display_product_name(
+                "2/5/10 Pcs Capa Celular Bolsa Case A Prova D'água Transparente Cor Universal Praia"
+            ),
+            "Capa Celular Bolsa Case A Prova D'água",
+        )
+        self.assertEqual(
+            shopee.build_display_product_name("1/2/5 PCS Suportes Práticos De Controle Remoto, Suportes De Parede"),
+            "Suportes Práticos De Controle Remoto",
+        )
+        self.assertEqual(shopee.build_display_product_name("Mini Processador Elétrico"), "Mini Processador Elétrico")
+
     def test_product_ranking_prefers_sales_rating_and_commission(self):
         weak = {"item_id": "1", "name": "Garrafa Térmica Inox", "sales": 20, "rating": 4.5, "commission_rate": "0.03", "keyword": "cozinha"}
         strong = {"item_id": "2", "name": "Mini Processador Elétrico", "sales": 9000, "rating": 4.9, "commission_rate": "0.08", "keyword": "cozinha"}
