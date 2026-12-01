@@ -1,0 +1,49 @@
+# Canal 2 — Achadinhos Shopee (youtube-shopee-automacao)
+
+Instruções para o Claude Code neste repositório. O modelo de referência é o canal
+Instagram (`youtube-instagram-automacao`): copie de lá o **padrão** (post automático,
+thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos outros repositórios daqui.
+
+## O canal
+- YouTube: "Achadinhos Shopee" (`UC3LvNIrhBVC-BLrbQFjNjfA`). Vídeos de produtos da Shopee com link de afiliado.
+- Objetivo: busca → clique no **link de afiliado na 1ª linha da descrição** → compra.
+- Horários (Brasília): 08:00 09:30 11:00 12:30 14:00 15:30 17:00 18:30 20:00 21:30 — slots 1–10. **Slot 11 = testes.**
+
+## Pipeline (o que já funciona)
+| Etapa | Arquivo |
+|---|---|
+| Produtos (API de afiliados Shopee) | `video-automation/affiliate/fetch_shopee_products.py` (secrets `SHOPEE_APP_ID`, `SHOPEE_APP_SECRET`) |
+| Vídeo, narração e SEO | `generate_shopee_video.py` (fotos oficiais do anúncio, nome limpo `build_display_product_name`) |
+| Pesquisa de busca (YouTube Agent Skill) | `youtube_agent_research.py` (mesmo arquivo dos 3 canais; perfil Shopee em `CHANNEL_PROFILES`) |
+| Thumbnail | `thumbnails.py` → `make_shopee_thumbnail()` |
+| Upload | `upload_youtube.py` (idempotência por horário: `YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED`) |
+| Agenda | `.github/workflows/youtube-shopee.yml` (crons por horário, aceita até 60 min de atraso) |
+| Monitor | `shopee-publication-watchdog.yml` + `video-automation/monitor/channel.json` (recupera até 240 min, máx. 3 tentativas) |
+| SEO contínuo | `seo-review.yml` → `video-automation/seo/learnings-shopee.json` |
+
+### Estilo da thumbnail (exclusivo deste canal)
+Laranja Shopee com raios e pontos, selo amarelo "ACHADINHO SHOPEE!", **foto oficial do produto** como destaque
+(cartão branco inclinado + segunda foto), nome curto do produto em Anton (sem medidas/"opções na descrição"),
+categoria e "LINK NA DESCRIÇÃO". **Nunca desenhar preço nem promessa** (preço muda). Não reaproveitar o estilo roxo do Instagram nem o verde do VivaLeve.
+
+### SEO deste canal
+Título: produto + "da Shopee" + gancho A/B + `| categoria`. Descrição: link de afiliado na 1ª linha, palavra-chave na 2ª,
+link repetido no fim, até 4 hashtags. Tags do autocomplete filtradas. Sem afirmações que o anúncio não comprove.
+
+### Regras que não podem quebrar
+1. Um vídeo por data+horário (nunca checar duplicidade só por produto).
+2. Só imagens/vídeos oficiais do anúncio do produto; nada de imagem de outro produto.
+3. Fontes em `affiliate/fonts/` são OFL — manter as licenças.
+
+## Como testar (nunca publicar em teste)
+- `cd video-automation/tests && python -m unittest test_shopee_youtube_automation test_upload_idempotency test_youtube_seo_skill`
+- Workflow sem enviar ao YouTube: `gh workflow run youtube-shopee.yml --ref <branch> -f slot=11 -f dry_run=true -f publish_public=false -f date=<AAAA-MM-DD>`
+  (atenção: `publish_public=false` **sem** `dry_run=true` faz upload privado).
+
+## Fluxo de trabalho
+Branch → commit → dry-run → PR → merge squash no `main`. Outras sessões commitam aqui (heartbeat/watchdog): `git fetch` + rebase antes do PR.
+
+## O que ainda dá para trazer do canal Instagram
+- Cron de recuperação a cada 30 min com `next_due_slot.py` (hoje a recuperação depende do watchdog).
+- No upload (`upload_youtube.py`): `defaultLanguage`/`defaultAudioLanguage = pt-BR` e `notifySubscribers=True` (ainda não estão aqui).
+- Remover o gatilho de teste único `.github/test-publish-20261130-1945.txt` / `ONE_TIME_1945_TEST` do `youtube-shopee.yml`.
