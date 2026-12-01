@@ -1,0 +1,47 @@
+name: Shopee — monitor de publicação e recuperação
+
+# Verifica a cada 15 minutos se cada horário de Brasília realmente gerou um vídeo
+# público confirmado no canal correto. Os agendamentos do GitHub podem atrasar ou
+# ser descartados; este monitor redispara com segurança (sem duplicar) e abre uma
+# issue quando é preciso intervenção humana.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Somente relatório (não redispara nem abre issue)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+
+concurrency:
+  group: shopee-publication-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Conferir horários, ledger, YouTube e recuperar falhas
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(watchdog --status-json "$RUNNER_TEMP/monitor-status.json")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python video-automation/monitor/publication_monitor.py "${args[@]}"

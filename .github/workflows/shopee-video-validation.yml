@@ -6,6 +6,7 @@ on:
     paths:
       - "video-automation/affiliate/**"
       - "video-automation/tests/**"
+      - "video-automation/monitor/**"
       - ".github/workflows/**"
   pull_request:
     branches: [main]
@@ -30,9 +31,9 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install -r video-automation/affiliate/requirements.txt
       - name: Compile automation
-        run: python -m py_compile video-automation/affiliate/generate_shopee_video.py video-automation/affiliate/fetch_shopee_products.py video-automation/affiliate/upload_youtube.py video-automation/affiliate/video_common.py
+        run: python -m py_compile video-automation/monitor/publication_monitor.py video-automation/affiliate/generate_shopee_video.py video-automation/affiliate/fetch_shopee_products.py video-automation/affiliate/upload_youtube.py video-automation/affiliate/video_common.py
       - name: Run regression tests
-        run: python -m unittest discover -s video-automation/tests -p 'test_shopee_youtube_automation.py' -v
+        run: python -m unittest discover -s video-automation/tests -p 'test_*.py' -v
 
   live-dry-run:
     # Real product generation only on trusted pushes to main; never uploads to YouTube.

@@ -1,4 +1,5 @@
 name: YouTube — Achadinhos Shopee
+run-name: "Achadinhos Shopee — ${{ github.event_name }} slot=${{ inputs.slot || 'auto' }} date=${{ inputs.date || 'hoje' }} origem=${{ inputs.source || github.event_name }}"
 
 on:
   schedule:
@@ -32,6 +33,15 @@ on:
         description: "Registrar um vídeo Shopee já enviado, sem fazer novo upload (opcional)"
         required: false
         type: string
+      date:
+        description: "Data de São Paulo (YYYY-MM-DD) para recuperar um horário; vazio = hoje"
+        required: false
+        type: string
+      source:
+        description: "Origem do disparo (manual ou watchdog)"
+        required: false
+        type: string
+        default: "manual"
 
 permissions:
   contents: write
@@ -67,6 +77,7 @@ jobs:
         id: schedule
         env:
           REQUESTED_SLOT: ${{ inputs.slot }}
+          REQUESTED_DATE: ${{ inputs.date }}
           EVENT_NAME: ${{ github.event_name }}
           SCHEDULE_CRON: ${{ github.event.schedule }}
           HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -78,6 +89,10 @@ jobs:
           from zoneinfo import ZoneInfo
           now = datetime.now(ZoneInfo("America/Sao_Paulo"))
           run_date = now.date()
+          requested_date = os.getenv("REQUESTED_DATE", "").strip()
+          if requested_date:
+              # Recuperação de horário perdido (watchdog): a data vem explícita para não virar o dia.
+              run_date = datetime.strptime(requested_date, "%Y-%m-%d").date()
           requested = os.getenv("REQUESTED_SLOT", "").strip()
           cron = os.getenv("SCHEDULE_CRON", "")
           minute_of_day = now.hour * 60 + now.minute
@@ -113,17 +128,23 @@ jobs:
               output.write(f"should_publish={'true' if should_publish else 'false'}\n")
           print(f"São Paulo: {now:%Y-%m-%d %H:%M}; slot={slot}; publish={should_publish}")
           PY
+      - name: Skip slots that already have a public video (ledger)
+        id: ledger
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && env.YOUTUBE_UPLOAD_PRIVACY_STATUS == 'public' && inputs.existing_video_id == '' }}
+        run: |
+          python video-automation/monitor/publication_monitor.py slot-status \
+            --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}"
       - name: Install FFmpeg and fonts
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           ffmpeg -version | head -n 1
       - name: Install Python dependencies
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         run: python -m pip install -r video-automation/affiliate/requirements.txt
       - name: Validate required feed and YouTube secrets
-        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'ONE_TIME_1945_TEST'))) }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'ONE_TIME_1945_TEST'))) && steps.ledger.outputs.already_published != 'true' }}
         run: |
           set -euo pipefail
           for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
@@ -133,14 +154,14 @@ jobs:
             if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
           done
       - name: Fetch real products directly from official Shopee Affiliate API
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         env:
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
         run: |
           python video-automation/affiliate/fetch_shopee_products.py \
             --slot "$RUN_SLOT" --output "$RUNNER_TEMP/shopee-products.json"
       - name: Generate original product video, voiceover, subtitles and SEO
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
@@ -149,7 +170,7 @@ jobs:
             --products-json "$RUNNER_TEMP/shopee-products.json" \
             --date "$RUN_DATE" --slot "$RUN_SLOT"
       - name: Validate MP4, thumbnail, subtitles and SEO package
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
@@ -157,11 +178,11 @@ jobs:
           python video-automation/affiliate/upload_youtube.py \
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
       - name: Validate YouTube OAuth and Shopee channel without publishing
-        if: ${{ steps.schedule.outputs.should_publish == 'true' }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         run: |
           python video-automation/affiliate/upload_youtube.py --channel shopee --date "${{ steps.schedule.outputs.date }}" --slot "${{ steps.schedule.outputs.slot }}" --check-channel
       - name: Upload test as private or scheduled video as public
-        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'ONE_TIME_1945_TEST'))) }}
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'ONE_TIME_1945_TEST'))) && steps.ledger.outputs.already_published != 'true' }}
         env:
           RUN_DATE: ${{ steps.schedule.outputs.date }}
           RUN_SLOT: ${{ steps.schedule.outputs.slot }}
