@@ -46,7 +46,7 @@ def build_payload(keyword: str, sort_type: int = 2) -> str:
         "{ productOfferV2(" + filters
         + f"listType: 0, sortType: {sort_type}, page: 1, limit: 50) {{ nodes {{ "
         "itemId shopId productName imageUrl productLink offerLink "
-        "priceMin priceMax sales ratingStar commissionRate shopName "
+        "priceMin priceMax sales ratingStar commissionRate shopName periodStartTime "
         "} pageInfo { page limit hasNextPage } } }"
     )
     return json.dumps({"query": query}, separators=(",", ":"), ensure_ascii=False)
@@ -87,6 +87,7 @@ def normalize_products(root: dict, keyword: str) -> list[dict]:
             "shop_id": str(item.get("shopId") or ""),
             "rating": item.get("ratingStar"),
             "commission_rate": item.get("commissionRate"),
+            "offer_start_time": item.get("periodStartTime"),
             "keyword": keyword,
         })
     return products
@@ -306,8 +307,15 @@ def is_eligible_product(product: dict) -> bool:
     return len(re.findall(r"[A-Za-zÀ-ÿ]{3,}", str(product.get("name") or ""))) >= 2
 
 
-def rank_products(products: list[dict]) -> list[dict]:
-    """Ordena pelos melhores produtos; mantém os inelegíveis só no fim (nunca zera a lista)."""
+def rank_products(products: list[dict], mode: str = "best") -> list[dict]:
+    """Ordena as ofertas conforme o modo; inelegíveis só no fim (nunca zera a lista).
+
+    mode="best"   -> pontuação (vendas, avaliação, comissão, nome): Trends e mais vendidos;
+    mode="newest" -> ofertas mais recentes primeiro (periodStartTime da API de afiliados,
+                     que não tem ordenação por "produto novo"), desempate pela pontuação.
+    """
+    if mode not in ("best", "newest"):
+        raise ValueError("mode deve ser 'best' ou 'newest'.")
     unique, seen = [], set()
     for product in products:
         item_id = str(product.get("item_id") or "")
@@ -317,8 +325,12 @@ def rank_products(products: list[dict]) -> list[dict]:
             unique.append(product)
     eligible = [item for item in unique if is_eligible_product(item)]
     rest = [item for item in unique if not is_eligible_product(item)]
-    eligible.sort(key=lambda item: item["quality_score"], reverse=True)
-    rest.sort(key=lambda item: item["quality_score"], reverse=True)
+    if mode == "newest":
+        key = lambda item: (_number(item.get("offer_start_time")), item["quality_score"])
+    else:
+        key = lambda item: item["quality_score"]
+    eligible.sort(key=key, reverse=True)
+    rest.sort(key=key, reverse=True)
     return eligible + rest
 
 
@@ -353,13 +365,14 @@ def main() -> None:
     else:
         products = fetch_products(keyword, app_id, app_secret, sort_type=1)
         discovery_mode = "shopee_recent"
-    products = rank_products(products)
+    products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best")
     print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
     for product in products[:5]:
         print(
             "TOP_PRODUCT: "
             f"score={product.get('quality_score')} sales={product.get('sales')} "
             f"rating={product.get('rating')} commission={product.get('commission_rate')} "
+            f"offer_start={product.get('offer_start_time')} "
             f"| {str(product.get('name'))[:80]}"
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
