@@ -1,0 +1,168 @@
+"""Shorts verticais: mesmo produto do horário, link na descrição e apontando para o vídeo completo."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "video-automation" / "affiliate"))
+
+import generate_shopee_video as shopee  # noqa: E402
+import shorts  # noqa: E402
+import upload_youtube  # noqa: E402
+
+AFFILIATE = "https://s.shopee.com.br/abc123"
+
+
+def short_metadata(out: Path) -> dict:
+    return {
+        "channel": "shopee", "date": "2026-12-01", "slot": 3, "content_id": "999",
+        "video": str(out / "v.mp4"), "thumbnail": str(out / "v.jpg"), "subtitles": str(out / "v.srt"),
+        "title": "Produto teste", "description": "d", "tags": ["a"], "primary_keyword": "cozinha",
+        "affiliate_url": AFFILIATE,
+        "short": {
+            "video": str(out / "v-short.mp4"), "subtitles": str(out / "s.srt"),
+            "title": "Garrafa Térmica da Shopee #shorts",
+            "description_template": shorts.build_short_description(AFFILIATE, "Garrafa Térmica", "cozinha", "#Shopee"),
+            "spoken_keyword": "cozinha",
+        },
+    }
+
+
+class ShortBuildersTests(unittest.TestCase):
+    def test_description_has_affiliate_link_first_and_main_video_second(self):
+        description = shorts.build_short_description(AFFILIATE, "Garrafa Térmica", "cozinha", "#AchadinhosShopee #Shopee")
+        filled = shorts.fill_main_video_url(description, "abcDEF12345")
+        lines = filled.splitlines()
+        self.assertIn(AFFILIATE, lines[0])
+        self.assertIn("https://youtu.be/abcDEF12345", lines[1])
+        self.assertIn("#shorts", lines[-1])
+        self.assertNotIn("R$", filled)
+        with self.assertRaises(RuntimeError):
+            shorts.fill_main_video_url(description, "")
+
+    def test_title_keeps_product_and_adds_shorts_tag(self):
+        title = shorts.build_short_title("Achadinho da Shopee: Garrafa Térmica Inox | cozinha", "Garrafa Térmica Inox")
+        self.assertTrue(title.endswith(" #shorts"))
+        self.assertLessEqual(len(title), 100)
+        long_title = shorts.build_short_title("Produto " * 11 + "| categoria muito longa", "Produto")
+        self.assertLessEqual(len(long_title), 100)
+        self.assertTrue(long_title.endswith("#shorts"))
+
+    def test_vertical_short_renders_1080x1920_with_full_length_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            photo = out / "p.jpg"
+            Image.new("RGB", (800, 800), (40, 120, 200)).save(photo)
+            slides = shorts.make_short_slides("Garrafa Térmica Inox", "cozinha", [photo], out, "Praticidade na cozinha.")
+            self.assertEqual(len(slides), 3)
+            with Image.open(slides[0]) as image:
+                self.assertEqual(image.size, (1080, 1920))
+            audio = out / "a.wav"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                            "sine=frequency=300:sample_rate=44100:duration=10", str(audio)], check=True)
+            srt = out / "s.srt"
+            shopee.build_srt("Achadinho da Shopee! Na categoria cozinha, conheça. Link na descrição.", 10.0, srt)
+            video = out / "short.mp4"
+            shopee.render_story_video(slides, audio, srt, video, 10.0, size=(1080, 1920),
+                                      subtitle_style=shopee.SHORT_SUBTITLE_STYLE)
+            probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                                    "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", str(video)],
+                                   capture_output=True, text=True, check=True)
+            stream = json.loads(probe.stdout)["streams"][0]
+            self.assertEqual((stream["width"], stream["height"]), (1080, 1920))
+            self.assertGreaterEqual(int(stream["nb_read_frames"]), 280)
+
+    def test_short_validation_requires_affiliate_link_on_first_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            metadata = short_metadata(Path(folder))
+            metadata["short"]["description_template"] = "sem link\n{MAIN_VIDEO_URL}"
+            Path(metadata["short"]["video"]).write_bytes(b"0" * 200_000)
+            Path(metadata["short"]["subtitles"]).write_text("1\n00:00:00,000 --> 00:00:05,000\ncozinha\n", encoding="utf-8")
+            with patch.object(upload_youtube, "probe_media", return_value=(
+                    {"codec_name": "h264", "width": 1080, "height": 1920, "duration": "20"},
+                    {"codec_name": "aac"}, 20.0)), \
+                    patch.object(upload_youtube, "assert_media_quality"):
+                with self.assertRaisesRegex(RuntimeError, "1ª linha"):
+                    upload_youtube.validate_short(metadata)
+
+
+class ShortUploadTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.out = Path("video-automation/output/affiliate/shopee/2026-12-01")
+        self.out.mkdir(parents=True)
+        self.metadata = short_metadata(self.out)
+
+    def tearDown(self):
+        os.chdir(self.cwd)
+        self.tmp.cleanup()
+
+    def run_short(self, privacy, occupied=(), main_id_in_sidecar="MAINVID1234", ledger_main_id=""):
+        if main_id_in_sidecar:
+            self.metadata["youtube_video_id"] = main_id_in_sidecar
+        (self.out / "v.json").write_text(json.dumps(self.metadata), encoding="utf-8")
+        youtube = MagicMock()
+        youtube.videos.return_value.insert.return_value.execute.return_value = {"id": "SHORTID1"}
+        recorded, lookups = [], []
+        argv = ["upload_youtube.py", "--channel", "shopee", "--date", "2026-12-01", "--slot", "3",
+                "--short", "--privacy-status", privacy]
+        with patch.object(sys, "argv", argv), \
+                patch.dict(os.environ, {"YOUTUBE_UPLOAD_PRIVACY_STATUS": privacy}), \
+                patch.object(upload_youtube, "validate_short", return_value=(self.metadata["short"], 25.0)), \
+                patch.object(upload_youtube, "release_marker_exists", return_value=False), \
+                patch.object(upload_youtube, "slot_production_markers", return_value=list(occupied)) as markers, \
+                patch.object(upload_youtube, "slot_marker_video_id",
+                             side_effect=lambda *a, **k: lookups.append((a, k)) or ledger_main_id), \
+                patch.object(upload_youtube, "youtube_client", return_value=youtube), \
+                patch.object(upload_youtube, "expected_channel_id", return_value="UC3LvNIrhBVC-BLrbQFjNjfA"), \
+                patch.object(upload_youtube, "verify_uploaded_video"), \
+                patch.object(upload_youtube, "MediaFileUpload"), \
+                patch.object(upload_youtube, "upload_release_marker", side_effect=lambda *a: recorded.append(a)):
+            code = upload_youtube.main()
+        return code, recorded, youtube, markers, lookups
+
+    def test_public_short_links_main_video_and_records_own_marker(self):
+        code, recorded, youtube, markers, _ = self.run_short("public")
+        self.assertEqual(code, 0)
+        body = youtube.videos.return_value.insert.call_args.kwargs["body"]
+        description = body["snippet"]["description"]
+        self.assertIn(AFFILIATE, description.splitlines()[0])
+        self.assertIn("https://youtu.be/MAINVID1234", description.splitlines()[1])
+        self.assertFalse(youtube.videos.return_value.insert.call_args.kwargs["notifySubscribers"])
+        name, payload = recorded[0][2], recorded[0][3]
+        # Marcador próprio do Short: nunca ocupa o horário do vídeo principal.
+        self.assertEqual(name, "short-2026-12-01-slot-03-product-999.json")
+        self.assertEqual(payload["main_video_id"], "MAINVID1234")
+        self.assertEqual(markers.call_args.kwargs.get("kind"), "short")
+
+    def test_one_short_per_slot(self):
+        code, recorded, youtube, _, _ = self.run_short("public", occupied=["short-2026-12-01-slot-03-product-111.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(recorded, [])
+        youtube.videos.return_value.insert.assert_not_called()
+
+    def test_main_video_id_falls_back_to_ledger_and_private_test_is_isolated(self):
+        code, recorded, _, _, lookups = self.run_short("private", main_id_in_sidecar="", ledger_main_id="LEDGERVID12")
+        self.assertEqual(code, 0)
+        self.assertTrue(lookups[0][1]["test"])
+        self.assertTrue(recorded[0][2].startswith("test-short-"))
+        self.assertEqual(recorded[0][3]["main_video_id"], "LEDGERVID12")
+
+    def test_short_is_not_uploaded_without_main_video(self):
+        with self.assertRaisesRegex(RuntimeError, "Vídeo principal"):
+            self.run_short("public", main_id_in_sidecar="", ledger_main_id="")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

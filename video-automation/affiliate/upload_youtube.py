@@ -16,7 +16,8 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from googleapiclient.errors import HttpError
 
-from video_common import assert_media_quality, release_marker_exists, slot_production_markers, upload_release_marker
+from video_common import (assert_media_quality, release_marker_exists, slot_marker_video_id,
+                          slot_production_markers, upload_release_marker)
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -101,6 +102,137 @@ def validate_video(video: Path, metadata: dict):
     return duration
 
 
+def probe_media(video: Path) -> tuple[dict | None, dict | None, float]:
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration:stream=codec_type,codec_name,width,height,duration",
+         "-of", "json", str(video)],
+        capture_output=True, text=True, check=True,
+    )
+    data = json.loads(probe.stdout)
+    streams = data.get("streams", [])
+    image = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    return image, audio, float(data.get("format", {}).get("duration", 0))
+
+
+def validate_short(metadata: dict) -> tuple[dict, float]:
+    """Short vertical 1080x1920, até 60 s, narração audível, link de afiliado na 1ª linha."""
+    short = metadata.get("short") or {}
+    video = Path(str(short.get("video") or ""))
+    subtitles = Path(str(short.get("subtitles") or ""))
+    if not video.is_file() or video.stat().st_size < 100_000:
+        raise RuntimeError("MP4 do Short ausente ou abaixo do tamanho mínimo.")
+    if not subtitles.is_file() or subtitles.stat().st_size < 20:
+        raise RuntimeError("Legendas do Short ausentes.")
+    validate_spoken_keyword(subtitles, {"primary_keyword": metadata.get("primary_keyword"),
+                                        "spoken_keyword": short.get("spoken_keyword")})
+    image, audio, duration = probe_media(video)
+    if not image or image.get("codec_name") != "h264" or (image.get("width"), image.get("height")) != (1080, 1920):
+        raise RuntimeError("Short precisa estar em H.264 vertical 1080x1920.")
+    if not audio or audio.get("codec_name") != "aac":
+        raise RuntimeError("Trilha de narração AAC ausente no Short.")
+    if float(image.get("duration") or duration) < duration * 0.9:
+        raise RuntimeError("Trilha de vídeo do Short mais curta que a narração.")
+    if duration < 8 or duration > 60:
+        raise RuntimeError(f"Duração do Short fora do intervalo (8-60 s): {duration:.1f}s.")
+    assert_media_quality(video, duration)
+    title = str(short.get("title") or "")
+    description = str(short.get("description_template") or "")
+    affiliate_url = str(metadata.get("affiliate_url") or "")
+    if not title or len(title) > 100 or "#shorts" not in title.lower():
+        raise RuntimeError("Título do Short inválido (precisa de #shorts e até 100 caracteres).")
+    if not affiliate_url.startswith("https://") or affiliate_url not in description.splitlines()[0]:
+        raise RuntimeError("Link de afiliado ausente da 1ª linha da descrição do Short.")
+    if "{MAIN_VIDEO_URL}" not in description:
+        raise RuntimeError("Descrição do Short sem o link do vídeo completo.")
+    return short, duration
+
+
+def upload_short(args, sidecar: Path, metadata: dict) -> int:
+    """Publica o Short do mesmo produto, apontando para o vídeo principal do horário."""
+    from shorts import fill_main_video_url
+
+    short, duration = validate_short(metadata)
+    print(f"SHORT_READY: {Path(short['video']).name} | {short['title']} | duration={duration:.1f}s", flush=True)
+    privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
+    if privacy_status not in {"private", "public"}:
+        raise RuntimeError("Visibilidade de upload inválida.")
+    if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
+        raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
+    if args.dry_run:
+        fill_main_video_url(short["description_template"], "DRYRUNvideo")
+        print("SHORT_DRY_RUN_OK: Short vertical, título e descrição validados; nenhum upload executado.")
+        return 0
+
+    content_id = str(metadata.get("content_id", "")).strip()
+    main_marker = production_marker_name(args.date, args.slot, "product", content_id)
+    marker_name = ("test-" if privacy_status != "public" else "") + "short-" + main_marker
+    if release_marker_exists(args.channel, args.date, marker_name):
+        print(f"YOUTUBE_SHORT_SKIP_DUPLICATE: {marker_name}", flush=True)
+        return 0
+    if privacy_status == "public":
+        occupied = slot_production_markers(args.channel, args.date, args.slot, kind="short")
+        if occupied:
+            print(f"YOUTUBE_SHORT_SKIP_SLOT_ALREADY_PUBLISHED: {occupied[0]}", flush=True)
+            return 0
+    main_video_id = str(metadata.get("youtube_video_id") or "").strip() or slot_marker_video_id(
+        args.channel, args.date, args.slot, test=privacy_status != "public"
+    )
+    if not main_video_id:
+        raise RuntimeError("Vídeo principal do horário não encontrado; o Short precisa apontar para ele.")
+    description = fill_main_video_url(short["description_template"], main_video_id)
+
+    youtube = youtube_client(args.channel)
+    channel_id = expected_channel_id(youtube, args.channel)
+    request = youtube.videos().insert(
+        part="snippet,status",
+        body={
+            "snippet": {
+                "title": short["title"][:100],
+                "description": description[:5000],
+                "categoryId": "26",
+                "tags": metadata["tags"][:20],
+                "defaultLanguage": "pt-BR",
+                "defaultAudioLanguage": "pt-BR",
+            },
+            "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+        },
+        media_body=MediaFileUpload(str(short["video"]), mimetype="video/mp4", resumable=True),
+        notifySubscribers=False,  # o vídeo principal já notificou os inscritos
+    )
+    video_id = request.execute().get("id")
+    if not video_id:
+        raise RuntimeError("O YouTube não retornou o ID do Short enviado.")
+    marker = {
+        "channel": args.channel, "channel_id": channel_id, "video_id": video_id,
+        "format": "short", "main_video_id": main_video_id, "date": args.date, "slot": args.slot,
+        "content_id": content_id, "title": short["title"], "privacy_status": privacy_status,
+        "marker_name": marker_name, "url": f"https://www.youtube.com/shorts/{video_id}",
+        "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "github_run": os.getenv("GITHUB_RUN_ID", ""),
+    }
+    for attempt in range(3):
+        try:
+            upload_release_marker(args.channel, args.date, marker_name, marker)
+            break
+        except Exception as error:
+            if attempt == 2:
+                print(f"YOUTUBE_SHORT_LEDGER_WRITE_FAILED: Short {video_id} publicado. {error}", flush=True)
+                raise
+            time.sleep(5 * (attempt + 1))
+    verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
+    print(f"YOUTUBE_SHORT_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/shorts/{video_id} "
+          f"| vídeo completo: https://youtu.be/{main_video_id}", flush=True)
+    return 0
+
+
+def remember_main_video_id(sidecar: Path, metadata: dict, video_id: str) -> None:
+    """Guarda o ID do vídeo principal no pacote para o Short apontar para ele."""
+    metadata["youtube_video_id"] = video_id
+    sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def youtube_client(channel: str):
     client_id = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
     client_secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
@@ -150,6 +282,7 @@ def main():
     parser.add_argument("--privacy-status", choices=("private", "public"), default=None, help="YouTube visibility for this upload")
     parser.add_argument("--check-channel", action="store_true", help="Validate OAuth and expected YouTube channel without uploading")
     parser.add_argument("--register-existing-video-id", help="Register a video already uploaded to YouTube, without uploading it again")
+    parser.add_argument("--short", action="store_true", help="Validate/upload the vertical Short of this slot's product")
     args = parser.parse_args()
     if args.check_channel:
         youtube = youtube_client(args.channel)
@@ -169,6 +302,10 @@ def main():
     if len(candidates) != 1:
         raise RuntimeError(f"Esperado exatamente um vídeo para {args.channel} {args.date} slot {args.slot}; encontrados {len(candidates)}.")
     sidecar, metadata = candidates[0]
+    if args.short:
+        if args.channel != "shopee":
+            raise RuntimeError("Shorts automáticos existem só no canal Shopee.")
+        return upload_short(args, sidecar, metadata)
     video = Path(metadata["video"])
     duration = validate_video(video, metadata)
     content_id = str(metadata.get("content_id", "")).strip()
@@ -218,6 +355,7 @@ def main():
             "marker_name": marker_name,
         }
         upload_release_marker(args.channel, args.date, marker_name, marker)
+        remember_main_video_id(sidecar, metadata, args.register_existing_video_id)
         print(f"YOUTUBE_EXISTING_UPLOAD_REGISTERED: https://www.youtube.com/watch?v={args.register_existing_video_id}", flush=True)
         return 0
 
@@ -297,6 +435,7 @@ def main():
                 print(f"YOUTUBE_LEDGER_WRITE_FAILED: video {video_id} publicado; registre com existing_video_id. {error}", flush=True)
                 raise
             time.sleep(5 * (attempt + 1))
+    remember_main_video_id(sidecar, metadata, video_id)
     # Registrado antes da verificação: se ela falhar, um novo disparo não reenvia o vídeo.
     verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
     print(f"YOUTUBE_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)

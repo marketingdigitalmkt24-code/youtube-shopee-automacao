@@ -455,8 +455,12 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, output_
     return slides
 
 
-def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float):
-    """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas."""
+def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float,
+                       size: tuple[int, int] = (1920, 1080), subtitle_style: str = ""):
+    """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas.
+
+    size=(1080, 1920) gera o Short vertical; subtitle_style substitui o estilo padrão.
+    """
     import subprocess
 
     count = max(1, len(slides))
@@ -470,8 +474,8 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         zoom_in = index % 2 == 0
         zoom = f"1.0+0.07*on/{frames}" if zoom_in else f"1.07-0.07*on/{frames}"
         filters.append(
-            f"[{index}:v]scale=2304:1296,"
-            f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,"
+            f"[{index}:v]scale={int(size[0] * 1.2)}:{int(size[1] * 1.2)},"
+            f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={size[0]}x{size[1]}:fps=30,"
             f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{index}]"
         )
     last = "v0"
@@ -485,11 +489,11 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         )
         last = label
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
-    filters.append(
-        f"[{last}]subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=17,"
-        "PrimaryColour=&H00FFFFFF,BackColour=&HCC080D16,BorderStyle=3,Outline=0,"
-        "Shadow=0,Alignment=2,MarginV=14,WrapStyle=0'[vout]"
+    style = subtitle_style or (
+        "FontName=DejaVu Sans,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
+        "BorderStyle=3,Outline=2,Shadow=0,Alignment=2,MarginV=14,WrapStyle=0"
     )
+    filters.append(f"[{last}]subtitles=filename='{subtitle_path}':force_style='{style}'[vout]")
     subprocess.run([
         "ffmpeg", "-y", "-v", "error", *inputs, "-i", str(audio),
         "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{count}:a",
@@ -539,6 +543,48 @@ def build_product_search_title(display_name: str, keyword: str, hook: str = "") 
         if candidate and len(candidate) <= 100:
             return candidate
     return f"{trim_words(base, 100 - len(suffix))}{suffix}"
+
+
+SHORT_SUBTITLE_STYLE = (
+    # PlayRes padrão do SRT é 384x288: Alignment=8 + MarginV=128 põe a legenda entre o título
+    # e a foto (y ~ 850 px), longe da interface do Shorts embaixo. Em BorderStyle=3 a cor da
+    # caixa vem de OutlineColour.
+    "FontName=DejaVu Sans,FontSize=10,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
+    "BorderStyle=3,Outline=2,Shadow=0,Alignment=8,MarginV=128,MarginL=20,MarginR=20,WrapStyle=0"
+)
+
+
+def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
+                        photos: list[Path], main_title: str, affiliate_url: str, hashtags: str) -> dict:
+    """Gera o Short vertical do mesmo produto (narração própria, ~20-30 s)."""
+    from shorts import (build_short_description, build_short_narration, build_short_title,
+                        make_short_slides)
+
+    short_dir = day / f"{stem}-short"
+    short_dir.mkdir(parents=True, exist_ok=True)
+    narration = build_short_narration(build_product_keyword_intro(display_name, keyword), benefit)
+    audio = short_dir / "short.mp3"
+    subtitles = short_dir / "short.srt"
+    video = day / f"{stem}-short.mp4"
+    asyncio.run(make_audio(narration, audio))
+    probe = __import__("subprocess").run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
+        capture_output=True, text=True, check=True,
+    )
+    duration = float(probe.stdout.strip())
+    if duration > 58:
+        raise RuntimeError(f"Narração do Short longa demais ({duration:.1f}s).")
+    build_srt(narration, duration, subtitles)
+    slides = make_short_slides(display_name, keyword, photos, short_dir, benefit)
+    render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
+                       subtitle_style=SHORT_SUBTITLE_STYLE)
+    return {
+        "video": str(video), "subtitles": str(subtitles),
+        "title": build_short_title(main_title, display_name),
+        "description_template": build_short_description(affiliate_url, display_name, keyword, hashtags),
+        "spoken_keyword": keyword, "video_width": 1080, "video_height": 1920,
+    }
 
 
 def main():
@@ -707,6 +753,10 @@ def main():
     build_srt(narration, duration, subtitles)
     render_story_video(story_slides, audio, subtitles, video, duration)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
+    short = build_short_package(
+        day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url,
+        hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4),
+    )
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
@@ -725,9 +775,11 @@ def main():
         "product_visual_variants_used": len(visual_images),
         "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
+        "short": short,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"SHOPEE_VIDEO_READY: {video}")
+    print(f"SHOPEE_SHORT_READY: {short['video']} | {short['title']}")
     print(f"SEO_TITLE: {title}")
     print(f"SEO_TAGS: {', '.join(tags)}")
     print(f"PRODUCT_GALLERY_PHOTOS_USED: {len(gallery_images)}")

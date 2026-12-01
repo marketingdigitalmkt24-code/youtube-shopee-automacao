@@ -229,12 +229,16 @@ def release_marker_exists(channel: str, date: str, marker_name: str) -> bool:
     }
 
 
-def slot_production_markers(channel: str, date: str, slot: int) -> list[str]:
-    """Marcadores públicos já registrados para o horário (testes privados começam com "test-")."""
+def slot_production_markers(channel: str, date: str, slot: int, kind: str = "") -> list[str]:
+    """Marcadores públicos já registrados para o horário (testes privados começam com "test-").
+
+    kind="short" lista os Shorts do horário ("short-AAAA-MM-DD-slot-NN-..."), que nunca
+    contam como o vídeo principal do horário.
+    """
     repository, session, release = find_monthly_release(channel, date, create=False)
     if release is None:
         return []
-    prefix = f"{date}-slot-{int(slot):02d}-"
+    prefix = (f"{kind}-" if kind else "") + f"{date}-slot-{int(slot):02d}-"
     return sorted(
         item.get("name", "") for item in list_release_assets(session, repository, release)
         if item.get("name", "").startswith(prefix)
@@ -266,3 +270,20 @@ def assert_media_quality(video: Path, duration: float) -> dict:
         raise RuntimeError(f"Narração ausente ou inaudível (volume médio {report['mean_volume_db']:.1f} dB).")
     print(f"MEDIA_QUALITY_OK: tela_preta={report['black_ratio']:.0%} volume_medio={report['mean_volume_db']:.1f}dB", flush=True)
     return report
+
+
+def slot_marker_video_id(channel: str, date: str, slot: int, test: bool = False) -> str:
+    """ID do vídeo principal já registrado no ledger para o horário (usado pelo Short)."""
+    repository, session, release = find_monthly_release(channel, date, create=False)
+    if release is None:
+        return ""
+    prefix = ("test-" if test else "") + f"{date}-slot-{int(slot):02d}-"
+    for asset in sorted(list_release_assets(session, repository, release), key=lambda a: a.get("name", "")):
+        if not asset.get("name", "").startswith(prefix):
+            continue
+        response = session.get(asset["url"], headers={"Accept": "application/octet-stream"}, timeout=30)
+        response.raise_for_status()
+        video_id = str(response.json().get("video_id") or "").strip()
+        if video_id:
+            return video_id
+    return ""

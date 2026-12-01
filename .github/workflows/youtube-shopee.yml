@@ -55,7 +55,7 @@ jobs:
   publish:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
       SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
@@ -171,6 +171,14 @@ jobs:
         run: |
           python video-automation/affiliate/upload_youtube.py \
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --dry-run
+      - name: Validate vertical Short (same product, link in description)
+        if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short --dry-run
       - name: Validate YouTube OAuth and Shopee channel without publishing
         if: ${{ steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
         run: |
@@ -191,3 +199,12 @@ jobs:
               --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" \
               --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
           fi
+      - name: Upload Short pointing to the main video
+        if: ${{ inputs.dry_run != true && steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short \
+            --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
