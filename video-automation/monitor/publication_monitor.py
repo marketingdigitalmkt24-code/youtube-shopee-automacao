@@ -52,6 +52,7 @@ class ChannelConfig:
     ledger_token_env: str = "GITHUB_TOKEN"
     refresh_token_env: str = "YOUTUBE_REFRESH_TOKEN"
     dispatch_inputs: dict = field(default_factory=dict)
+    test_dispatch_inputs: dict = field(default_factory=dict)
     grace_minutes: int = 25
     max_late_minutes: int = 240
     max_attempts: int = 3
@@ -242,8 +243,23 @@ def publisher_runs(config: ChannelConfig, gh: GitHub, since: datetime) -> list[d
 
 
 def runs_for_slot(runs: list[dict], day: str, slot: int) -> list[dict]:
+    """Tentativas reais do horário (execuções de teste não consomem tentativas)."""
     needle = f"slot={slot} date={day}"
-    return [run for run in runs if needle in (run.get("display_title") or "")]
+    return [run for run in runs
+            if needle in (run.get("display_title") or "") and "origem=teste" not in (run.get("display_title") or "")]
+
+
+def test_dispatch(config: ChannelConfig, gh: GitHub, now: datetime) -> dict:
+    """Dispara o publicador em modo de teste (gera e valida, sem enviar ao YouTube)."""
+    if not config.test_dispatch_inputs:
+        raise RuntimeError("test_dispatch_inputs não configurado para este canal.")
+    today = [item for item in due_slots(config, now) if item["today"]]
+    target = today[-1] if today else {"date": now.astimezone(config.tz).date().isoformat(), "slot": 1, "time": config.publish_times[0]}
+    inputs = {key: str(value).format(date=target["date"], slot=target["slot"]) for key, value in config.test_dispatch_inputs.items()}
+    gh.request("POST", f"/repos/{gh.repository}/actions/workflows/{config.publisher_workflow}/dispatches",
+               {"ref": os.getenv("GITHUB_REF_NAME", "main") or "main", "inputs": inputs})
+    print(f"TEST_DISPATCH_OK: {config.name} slot {target['slot']} ({target['time']}) {target['date']} -> {inputs}")
+    return inputs
 
 
 def failed_step(gh: GitHub, run: dict) -> str:
@@ -445,6 +461,8 @@ def command_watchdog(config: ChannelConfig, args) -> int:
     status_path.write_text(json.dumps([{k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in row.items()} for row in rows],
                                       ensure_ascii=False, indent=2), encoding="utf-8")
 
+    if getattr(args, "test_dispatch", False):
+        test_dispatch(config, gh, now)
     if not args.dry_run:
         for day, items in problems.items():
             try:
@@ -468,6 +486,8 @@ def main(argv=None) -> int:
     watch.add_argument("--dry-run", action="store_true", help="Não redispara nem abre issue")
     watch.add_argument("--now", default="", help="Horário ISO para testes")
     watch.add_argument("--status-json", default="monitor-status.json")
+    watch.add_argument("--test-dispatch", action="store_true",
+                       help="Dispara o publicador em modo de teste (sem upload) para o último horário de hoje")
     args = parser.parse_args(argv)
     config = ChannelConfig.load(args.config)
     if args.command == "slot-status":

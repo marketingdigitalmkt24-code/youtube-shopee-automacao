@@ -61,18 +61,19 @@ def at_local(hour, minute, day=1):
 
 
 class Args:
-    def __init__(self, now, dry_run=False):
+    def __init__(self, now, dry_run=False, test_dispatch=False):
         self.now = now.isoformat()
         self.dry_run = dry_run
+        self.test_dispatch = test_dispatch
         self.status_json = tempfile.mktemp(suffix=".json")
 
 
-def run_watchdog(fake, now, token=("token", "ok"), dry_run=False):
+def run_watchdog(fake, now, token=("token", "ok"), dry_run=False, test_dispatch=False):
     statuses = {}
     with patch.object(monitor, "GitHub", lambda *a, **k: fake), \
             patch.object(monitor, "youtube_access_token", lambda config: token), \
             patch.object(monitor, "youtube_video_status", lambda tok, ids: statuses):
-        args = Args(now, dry_run)
+        args = Args(now, dry_run, test_dispatch)
         monitor.command_watchdog(CONFIG, args)
         return json.loads(Path(args.status_json).read_text())
 
@@ -92,7 +93,7 @@ class PublicationMonitorTests(unittest.TestCase):
 
     def test_due_slots_respect_grace_and_window(self):
         hour, minute = first_slot()
-        now = at_local(hour, minute + 10)
+        now = at_local(hour, minute + 1)
         today = [item for item in monitor.due_slots(CONFIG, now) if item["today"]]
         self.assertEqual([item["slot"] for item in today], [1])
         self.assertFalse(today[0]["recoverable"], "ainda dentro da carência")
@@ -160,6 +161,25 @@ class PublicationMonitorTests(unittest.TestCase):
         run_watchdog(fake, at_local(hour + 1, minute), dry_run=True)
         self.assertEqual(fake.dispatches, [])
         self.assertEqual(fake.issues, [])
+
+    def test_test_dispatch_never_uploads_and_does_not_consume_attempts(self):
+        hour, minute = first_slot()
+        fake = FakeGitHub()
+        run_watchdog(fake, at_local(hour + 1, minute), dry_run=True, test_dispatch=True)
+        self.assertEqual(len(fake.dispatches), 1)
+        inputs = fake.dispatches[0]["inputs"]
+        self.assertNotEqual(inputs.get("publish_public"), "true")
+        self.assertTrue(inputs.get("source", "").startswith("teste"))
+        test_run = {"display_title": f"x slot=1 date=2026-12-01 origem={inputs['source']}"}
+        self.assertEqual(monitor.runs_for_slot([test_run], "2026-12-01", 1), [])
+
+    def test_heartbeat_loops_without_cron_and_relaunches_itself(self):
+        heartbeat = next((ROOT / ".github" / "workflows").glob("*heartbeat*.yml")).read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch", heartbeat)
+        self.assertIn("publication_monitor.py", heartbeat)
+        self.assertIn("gh workflow run", heartbeat)
+        self.assertIn("always()", heartbeat)
+        self.assertLessEqual(CONFIG.grace_minutes, 10)
 
     def test_watchdog_workflow_is_scheduled_and_publisher_names_runs_by_slot(self):
         workflows = ROOT / ".github" / "workflows"

@@ -2,15 +2,38 @@
   "name": "Achadinhos Shopee",
   "channel_id": "UC3LvNIrhBVC-BLrbQFjNjfA",
   "timezone": "America/Sao_Paulo",
-  "publish_times": ["08:00", "09:30", "11:00", "12:30", "14:00", "15:30", "17:00", "18:30", "20:00", "21:30"],
+  "publish_times": [
+    "08:00",
+    "09:30",
+    "11:00",
+    "12:30",
+    "14:00",
+    "15:30",
+    "17:00",
+    "18:30",
+    "20:00",
+    "21:30"
+  ],
   "publisher_workflow": "youtube-shopee.yml",
   "ledger_repository": "",
   "ledger_tag": "youtube-affiliate-shopee-{month}",
   "ledger_slot_regex": "^{date}-slot-{slot02}-",
   "ledger_token_env": "GITHUB_TOKEN",
   "refresh_token_env": "YOUTUBE_REFRESH_TOKEN_SHOPEE",
-  "dispatch_inputs": {"slot": "{slot}", "date": "{date}", "publish_public": "true", "source": "watchdog"},
-  "grace_minutes": 25,
+  "dispatch_inputs": {
+    "slot": "{slot}",
+    "date": "{date}",
+    "publish_public": "true",
+    "source": "watchdog"
+  },
+  "grace_minutes": 3,
   "max_late_minutes": 240,
-  "max_attempts": 3
+  "max_attempts": 3,
+  "test_dispatch_inputs": {
+    "slot": "{slot}",
+    "date": "{date}",
+    "publish_public": "false",
+    "dry_run": "true",
+    "source": "teste-heartbeat"
+  }
 }

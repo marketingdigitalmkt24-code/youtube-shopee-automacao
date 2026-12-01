@@ -1,0 +1,86 @@
+name: Shopee — relógio de publicação (heartbeat)
+
+# O cron do GitHub quase não dispara nesta conta (poucas execuções agendadas no
+# histórico). Este workflow é o relógio principal: fica ativo ~5h40, roda o monitor
+# a cada 5 minutos (publica cada horário de Brasília alguns minutos após o horário,
+# sem duplicar) e, ao terminar, dispara a si mesmo (workflow_dispatch, permitido ao
+# GITHUB_TOKEN). O grupo de concorrência garante uma única corrente ativa.
+# Repositório público: minutos do GitHub Actions gratuitos.
+on:
+  workflow_dispatch:
+    inputs:
+      test_mode:
+        description: "Teste: monitor em modo relatório + publicador sem upload; nada é postado"
+        required: false
+        type: boolean
+        default: false
+      cycles:
+        description: "Quantidade de verificações nesta execução"
+        required: false
+        type: string
+        default: "68"
+      interval_minutes:
+        description: "Minutos entre verificações"
+        required: false
+        type: string
+        default: "5"
+      chain:
+        description: "Disparar a próxima execução ao terminar"
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    # Só para religar a corrente caso ela caia (se o cron do GitHub disparar).
+    - cron: "13 */2 * * *"
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+
+concurrency:
+  group: shopee-heartbeat-${{ inputs.test_mode && 'teste' || 'producao' }}
+  cancel-in-progress: false
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+      TEST_MODE: ${{ inputs.test_mode && 'true' || 'false' }}
+      CYCLES: ${{ inputs.cycles || '68' }}
+      INTERVAL: ${{ inputs.interval_minutes || '5' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Verificar horários a cada ${{ inputs.interval_minutes || '5' }} min
+        run: |
+          for i in $(seq 1 "$CYCLES"); do
+            echo "::group::Verificação $i/$CYCLES — $(TZ=America/Sao_Paulo date '+%d/%m %H:%M') Brasília"
+            args=(watchdog --status-json "$RUNNER_TEMP/monitor-status.json")
+            if [ "$TEST_MODE" = "true" ]; then
+              args+=(--dry-run)
+              if [ "$i" = "1" ]; then args+=(--test-dispatch); fi
+            fi
+            python video-automation/monitor/publication_monitor.py "${args[@]}" \
+              || echo "::warning::Verificação $i falhou; a próxima tentará novamente."
+            echo "::endgroup::"
+            if [ "$i" -lt "$CYCLES" ]; then sleep $(( INTERVAL * 60 )); fi
+          done
+      - name: Disparar a próxima execução do relógio
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.chain) }}
+        run: |
+          if [ "$TEST_MODE" = "true" ]; then
+            # Teste da corrente: um único elo extra, curto, também sem postar.
+            gh workflow run shopee-heartbeat.yml --ref main -f test_mode=true -f chain=false -f cycles=1 -f interval_minutes=1
+          else
+            gh workflow run shopee-heartbeat.yml --ref main -f test_mode=false -f chain=true
+          fi
+          echo "HEARTBEAT_NEXT_LINK_DISPATCHED"
