@@ -311,8 +311,10 @@ def rank_products(products: list[dict], mode: str = "best") -> list[dict]:
     """Ordena as ofertas conforme o modo; inelegíveis só no fim (nunca zera a lista).
 
     mode="best"   -> pontuação (vendas, avaliação, comissão, nome): Trends e mais vendidos;
-    mode="newest" -> ofertas mais recentes primeiro (periodStartTime da API de afiliados,
-                     que não tem ordenação por "produto novo"), desempate pela pontuação.
+    mode="newest" -> anúncios mais novos primeiro. A API de afiliados não ordena por
+                     "produto novo" e o periodStartTime é o início da campanha de comissão
+                     (igual para quase todas as ofertas). O itemId da Shopee é crescente,
+                     então ID maior = anúncio mais recente. Exige ao menos 1 venda.
     """
     if mode not in ("best", "newest"):
         raise ValueError("mode deve ser 'best' ou 'newest'.")
@@ -326,7 +328,8 @@ def rank_products(products: list[dict], mode: str = "best") -> list[dict]:
     eligible = [item for item in unique if is_eligible_product(item)]
     rest = [item for item in unique if not is_eligible_product(item)]
     if mode == "newest":
-        key = lambda item: (_number(item.get("offer_start_time")), item["quality_score"])
+        key = lambda item: (_number(item.get("sales")) > 0, int(str(item.get("item_id") or 0)),
+                            item["quality_score"])
     else:
         key = lambda item: item["quality_score"]
     eligible.sort(key=key, reverse=True)
