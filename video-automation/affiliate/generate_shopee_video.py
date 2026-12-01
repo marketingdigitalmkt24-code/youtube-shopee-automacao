@@ -11,7 +11,6 @@ import re
 import unicodedata
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import edge_tts
@@ -19,17 +18,15 @@ import requests
 from youtube_agent_research import (build_tags, choose_variant, hashtags_line, load_learnings,
                                     log_seo, relevant_suggestions, research_keyword, seo_audit,
                                     trim_words)
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw
 
 from video_common import (
-    W, H, gradient_background, get_font, draw_wrapped, build_srt,
-    render_video, make_thumbnail, used_content_ids,
+    W, H, build_srt, used_content_ids,
 )
 
 SCHEDULE = [(8, 0), (9, 30), (11, 0), (12, 30), (14, 0), (15, 30), (17, 0), (18, 30), (20, 0), (21, 30), (16, 30)]
 OUT = Path("video-automation/output/affiliate/shopee")
 VOICE = os.getenv("AFFILIATE_TTS_VOICE", "pt-BR-AntonioNeural")
-OPENVERSE_API = "https://api.openverse.org/v1/images/"
 
 
 def current_slot() -> int:
@@ -136,6 +133,13 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
         r"(?:\s*[*x×]\s*\d+(?:[,.]\d+)?\s*(?:metros?|polegadas?|cm|mm|m))*",
         " ", name,
     )
+    # Opções de quantidade do vendedor no início ("2/5/10 Pcs", "1 Unidade", "Kit 3 Peças")
+    # não identificam o produto e roubam o espaço do título/miniatura.
+    name = re.sub(
+        r"(?i)^\s*(?:kit\s+(?:c/\s*|com\s+|de\s+)?)?\d+(?:\s*/\s*\d+)*\s*"
+        r"(?:pcs|p[cç]s|pe[cç]as?|unidades?|unid|und|un|pares?)\b\.?\s*(?:de\s+)?",
+        "", name,
+    )
     name = re.sub(r"\s+", " ", name).strip(" -–—|,.;:/")
     normalized = unicodedata.normalize("NFKD", name.lower())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -171,6 +175,12 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
         compact = candidate
     if compact and len(compact) < len(name):
         compact = compact.rstrip(" -–—|,.;:/")
+        # Não terminar o título numa palavra solta ("... Case A", "... Kit de").
+        dangling = {"a", "o", "e", "de", "da", "do", "das", "dos", "com", "para", "em", "pra", "c/"}
+        parts = compact.split()
+        while len(parts) > 2 and parts[-1].casefold() in dangling:
+            parts.pop()
+        compact = " ".join(parts)
     return compact or name[:max_chars].rstrip() or "Produto Shopee"
 
 
@@ -224,143 +234,15 @@ def hashtag(value: str) -> str:
     return "#" + "".join(part[:1].upper() + part[1:] for part in parts) if parts else ""
 
 
-def search_similar_images(product_name: str, official_image: Path, output_dir: Path) -> list[dict]:
-    """Find licensed product-related visuals from Wikimedia Commons and Openverse."""
-    product_words = image_match_words(product_name)
-    normalized_query = unicodedata.normalize("NFKD", product_name.lower())
-    normalized_query = "".join(ch for ch in normalized_query if not unicodedata.combining(ch))
-    tokens = [w for w in re.findall(r"[a-z0-9]+", normalized_query) if len(w) >= 3]
-    queries = list(dict.fromkeys([
-        " ".join(tokens[:5]), " ".join(tokens[:3]), " ".join(tokens[-3:]),
-        " ".join(tokens[:2]), " ".join(tokens[-2:]),
-    ]))
-    results_by_url = {}
-
-    # Openverse: only CC0, CC-BY and CC-BY-SA results are eligible.
-    for query in [q for q in queries if q]:
-        try:
-            response = requests.get(
-                OPENVERSE_API,
-                params={"q": query, "license": "cc0,by,by-sa", "page_size": 30},
-                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search)"},
-                timeout=18,
-            )
-            response.raise_for_status()
-            for item in response.json().get("results", []):
-                item = dict(item)
-                item["_source"] = "Openverse"
-                key = str(item.get("foreign_landing_url") or item.get("url") or "")
-                if key:
-                    results_by_url[key] = item
-        except (requests.RequestException, ValueError, TypeError):
-            continue
-
-    # Wikimedia Commons public API. Filter metadata strictly; never use NC or ND.
-    for query in [q for q in queries[:4] if q]:
-        try:
-            response = requests.get(
-                "https://commons.wikimedia.org/w/api.php",
-                params={
-                    "action": "query", "generator": "search", "gsrsearch": query,
-                    "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo",
-                    "iiprop": "url|extmetadata", "iiurlwidth": 1000,
-                    "format": "json", "origin": "*",
-                },
-                headers={"User-Agent": "ShopeeVideoAutomation/1.2 (licensed product visual search)"},
-                timeout=18,
-            )
-            response.raise_for_status()
-            pages = (response.json().get("query") or {}).get("pages") or {}
-            for page in pages.values():
-                info = (page.get("imageinfo") or [{}])[0]
-                metadata = info.get("extmetadata") or {}
-                license_code = str((metadata.get("LicenseShortName") or {}).get("value") or "").strip()
-                license_lower = license_code.lower()
-                if not any(code in license_lower for code in ("cc0", "cc by", "cc-by")):
-                    continue
-                if any(blocked in license_lower for blocked in ("nc", "nd", "noncommercial", "noderivatives")):
-                    continue
-                image_url = str(info.get("thumburl") or info.get("url") or "")
-                page_url = str(page.get("canonicalurl") or ("https://commons.wikimedia.org/wiki/" + quote(page.get("title", "").replace(" ", "_"))))
-                title = str(page.get("title") or "").replace("File:", "")
-                artist = str((metadata.get("Artist") or {}).get("value") or "autor não informado")
-                if image_url.startswith("https://") and page_url.startswith("https://"):
-                    results_by_url[page_url] = {
-                        "title": title, "creator": artist, "license": license_code,
-                        "thumbnail": image_url, "url": image_url,
-                        "foreign_landing_url": page_url, "_source": "Wikimedia Commons",
-                    }
-        except (requests.RequestException, ValueError, TypeError):
-            continue
-
-    if not results_by_url:
-        print("LICENSED_IMAGE_SEARCH_EMPTY: nenhuma imagem licenciada retornada; usando imagem oficial.")
-        return []
-
-    ranked = []
-    for item in results_by_url.values():
-        title = str(item.get("title") or "")
-        license_code = str(item.get("license") or "").lower()
-        image_url = str(item.get("thumbnail") or item.get("url") or "")
-        landing = str(item.get("foreign_landing_url") or "")
-        if license_code not in {"cc0", "by", "by-sa"} and not (
-            "cc0" in license_code or "cc by" in license_code or "cc-by" in license_code
-        ):
-            continue
-        if any(blocked in license_code for blocked in ("nc", "nd", "noncommercial", "noderivatives")):
-            continue
-        if not image_url.startswith("https://") or not landing.startswith("https://"):
-            continue
-        candidate_words = image_match_words(title)
-        overlap = len(product_words & candidate_words)
-        # At least two product-specific terms must match; numeric coincidences
-        # and generic words such as 'kit' are never sufficient.
-        if overlap < 2:
-            continue
-        ranked.append((overlap, item))
-    ranked.sort(key=lambda pair: pair[0], reverse=True)
-
-    downloaded = []
-    for index, (_, item) in enumerate(ranked[:2], start=1):
-        target = output_dir / f"similar-{index}.jpg"
-        try:
-            image_response = requests.get(
-                item.get("thumbnail") if str(item.get("thumbnail", "")).startswith("https://") else item.get("url"),
-                headers={"User-Agent": "Mozilla/5.0"}, timeout=18,
-            )
-            image_response.raise_for_status()
-            if not image_response.headers.get("Content-Type", "").lower().startswith("image/"):
-                continue
-            target.write_bytes(image_response.content)
-            with Image.open(target) as check:
-                if check.width < 180 or check.height < 180:
-                    target.unlink(missing_ok=True)
-                    continue
-                check.verify()
-            downloaded.append({
-                "path": str(target), "title": str(item.get("title") or "Imagem relacionada"),
-                "creator": re.sub(
-                    r"\s+", " ",
-                    html.unescape(re.sub(r"<[^>]+>", " ", str(item.get("creator") or "autor não informado"))),
-                ).strip(),
-                "license": str(item.get("license") or "").upper(),
-                "url": str(item.get("foreign_landing_url") or ""),
-                "source": str(item.get("_source") or "Openverse"),
-            })
-        except (requests.RequestException, OSError, ValueError):
-            target.unlink(missing_ok=True)
-    print(f"LICENSED_IMAGES_USED: {len(downloaded)} | sources=Openverse,Wikimedia Commons | queries={len(queries)}")
-    return downloaded
-
-
-def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Path, primary_image: Path, max_images: int = 8) -> list[Path]:
+def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Path, primary_image: Path,
+                                 max_images: int = 8, primary_image_url: str = "") -> list[Path]:
     """Fetch additional public gallery images from the official Shopee product page.
 
     This uses an ordinary unauthenticated HTTPS page request only: no cookies,
     account session, private endpoints, or anti-bot bypass. If the page does not
     expose usable gallery assets, the official Affiliate API image remains the fallback.
     """
-    from urllib.parse import urlparse, urlunparse
+    from urllib.parse import urlparse
 
     allowed_page_host = lambda host: host == "shopee.com.br" or host.endswith(".shopee.com.br")
     parsed = urlparse(str(product_url or ""))
@@ -385,34 +267,26 @@ def fetch_product_gallery_images(product_url: str, item_id: str, output_dir: Pat
         print(f"PRODUCT_GALLERY_UNAVAILABLE: {type(error).__name__}; usando imagem principal.")
         return [primary_image]
 
-    # The page may expose gallery assets in JSON state or image markup. Only
-    # Shopee's public image CDN and Shopee's own image host are accepted.
-    candidates = re.findall(r"""(?:https?:)?//[^\s"'<>]+""", page)
-    urls = []
-    # Shopee pages sometimes store gallery filenames in an image-ID array
-    # instead of repeating the complete CDN URL for each photo.
+    # Regra 2 do canal: só fotos do PRÓPRIO anúncio. A página também traz banners e
+    # produtos recomendados, então nada de varrer todas as URLs de imagem: usamos só a
+    # lista "images" do item — a que contém a foto principal do anúncio, se conhecida.
+    primary_key = urlparse(str(primary_image_url or "")).path.rsplit("/", 1)[-1].split("_tn")[0]
+    arrays = []
     for match in re.finditer(r"""["'](?:images|imageList|image_list)["']\s*:\s*\[([^\]]{1,12000})\]""", page, re.IGNORECASE):
-        for image_key in re.findall(r"""["']([^"']+)["']""", match.group(1)):
-            if re.fullmatch(r"[A-Za-z0-9_-]{8,}", image_key):
-                urls.append("https://down-br.img.susercontent.com/file/" + image_key)
-    for candidate in candidates:
-        candidate = candidate.rstrip("),;")
-        if candidate.startswith("//"):
-            candidate = "https:" + candidate
-        parsed_image = urlparse(candidate)
-        host = (parsed_image.hostname or "").lower()
-        allowed_image_host = host.endswith(".susercontent.com") or host == "susercontent.com" or host == "cf.shopee.com.br"
-        if parsed_image.scheme != "https" or not allowed_image_host:
-            continue
-        if "/file/" not in parsed_image.path:
-            continue
-        clean_url = urlunparse((parsed_image.scheme, parsed_image.netloc, parsed_image.path, "", "", ""))
-        if clean_url not in urls:
-            urls.append(clean_url)
+        keys = [key for key in re.findall(r"""["']([^"']+)["']""", match.group(1))
+                if re.fullmatch(r"[A-Za-z0-9_-]{8,}", key)]
+        if keys:
+            arrays.append(keys)
+    own = []
+    if primary_key:
+        own = next((keys for keys in arrays if primary_key in keys), [])
+    elif arrays:
+        own = arrays[0]
+    if not own:
+        print("PRODUCT_GALLERY_NOT_FOUND: galeria do anúncio não identificada; usando a foto principal.")
+        return [primary_image]
+    urls = list(dict.fromkeys("https://down-br.img.susercontent.com/file/" + key for key in own))
 
-    # Shopee product IDs are not consistently encoded in CDN filenames. Keep
-    # the first assets exposed by the product page, which normally follow the
-    # product's own gallery before recommendation modules.
     gallery = [primary_image]
     seen_hashes = set()
     try:
@@ -491,80 +365,90 @@ def make_product_thumbnail(
     make_shopee_thumbnail([product_image, *(product_visuals or [])], product_name, output, keyword=keyword)
 
 
-def make_scene(product_name: str, image_path: Path, similar_images: list[dict], output: Path):
-    image = gradient_background((18, 22, 31), (47, 34, 29))
-    draw = ImageDraw.Draw(image)
-
-    # Product name is the only text placed in the visual.
-    draw_wrapped(draw, product_name, 72, 70, get_font(54, True), (255, 255, 255), 790, 14, 4)
-
-    def fit_card(path: Path, size: tuple[int, int], background=(255, 255, 255)):
-        with Image.open(path) as source:
-            source = source.convert("RGB")
-            source.thumbnail(size, Image.Resampling.LANCZOS)
-            card = Image.new("RGB", size, background)
-            card.paste(source, ((size[0] - source.width) // 2, (size[1] - source.height) // 2))
-            return ImageEnhance.Contrast(card).enhance(1.04).filter(ImageFilter.SMOOTH)
-
-    # Exact product image from the official Shopee affiliate listing.
-    main_card = fit_card(image_path, (980, 900))
-    image.paste(main_card, (870, 90))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((860, 80, 1860, 1000), radius=34, outline=(255, 255, 255), width=5)
-
-    # Similar web images are supplementary only and appear only when a relevant,
-    # downloadable Creative Commons result is found.
-    for index, item in enumerate(similar_images[:2]):
-        x = 75 + index * 365
-        y = 560
-        try:
-            card = fit_card(Path(item["path"]), (320, 320))
-            image.paste(card, (x, y))
-            draw = ImageDraw.Draw(image)
-            draw.rounded_rectangle((x - 5, y - 5, x + 325, y + 325), radius=18, outline=(230, 230, 230), width=4)
-        except (OSError, ValueError, KeyError):
-            continue
-    image.save(output, "JPEG", quality=94, optimize=True)
+_SLIDE_BACKGROUND: Image.Image | None = None
 
 
+def _shopee_slide_background() -> Image.Image:
+    """Fundo laranja Shopee (raios + pontos), o mesmo visual da thumbnail, em 1920x1080."""
+    global _SLIDE_BACKGROUND
+    if _SLIDE_BACKGROUND is None:
+        from thumbnails import _background
 
-def make_story_slides(product_name: str, keyword: str, image_path: Path, similar_images: list[dict], output_dir: Path, benefit: str, gallery_images: list[Path] | None = None) -> list[Path]:
-    """Create a short product-story storyboard using the official listing image."""
-    slides = []
+        _SLIDE_BACKGROUND = _background().resize((W, H), Image.Resampling.LANCZOS)
+    return _SLIDE_BACKGROUND.copy()
+
+
+def _photo_hero(path: Path, size: tuple[int, int]) -> Image.Image:
+    """Cartão branco com a foto oficial inteira (sem cortar o produto) e sombra."""
+    from thumbnails import _photo_card
+
+    return _photo_card(path, size, 48, border=18)
+
+
+def make_story_slides(product_name: str, keyword: str, image_path: Path, output_dir: Path,
+                      benefit: str, gallery_images: list[Path] | None = None) -> list[Path]:
+    """Roteiro em 4 cenas no estilo do canal: laranja Shopee + foto oficial em destaque.
+
+    Cada cena mostra UMA foto oficial do anúncio, grande, para o espectador ver o produto
+    (no lugar da antiga grade de 4 miniaturas). Nunca mostra preço nem promessa.
+    """
+    from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _starburst, _wrap
+
+    photos = [Path(p) for p in (gallery_images or []) if Path(p).is_file()] or [image_path]
+    category = str(keyword or "").strip()
     scenes = [
-        ("CONHEÇA O PRODUTO", product_name, "Veja os detalhes deste achadinho."),
-        ("POR QUE PODE SER ÚTIL?", benefit, f"Categoria: {keyword}"),
-        ("OBSERVE OS DETALHES", "Confira medidas, material, recursos e o que acompanha o produto no anúncio.", "Consulte as informações atualizadas na Shopee."),
-        ("GOSTOU? VEJA NA SHOPEE", "Link para comprar na descrição", "Curta o vídeo e inscreva-se no canal!"),
+        ("ACHADINHO DA SHOPEE", product_name, f"Categoria: {category}" if category else "Veja este achadinho"),
+        ("POR QUE VALE OLHAR", benefit, "Veja as fotos oficiais do anúncio"),
+        ("CONFIRA OS DETALHES", "Medidas, material e o que acompanha estão no anúncio.", "Preço e frete atualizados na Shopee"),
+        ("GOSTOU?", "LINK NA DESCRIÇÃO", "É o primeiro link da descrição"),
     ]
+    slides = []
     for index, (eyebrow, headline, subline) in enumerate(scenes):
-        canvas = gradient_background((15 + index * 3, 22, 35), (48, 35 + index * 2, 43))
+        canvas = _shopee_slide_background()
+        photo = photos[index % len(photos)] if index < 3 else photos[0]
+        hero = _photo_hero(photo, (820, 820)).rotate(-3 if index % 2 else 3, resample=Image.Resampling.BICUBIC, expand=True)
+        canvas.paste(hero, (1010, 50), hero)
         draw = ImageDraw.Draw(canvas)
-        draw.rounded_rectangle((64, 70, 880, 1010), radius=34, fill=(13, 19, 30), outline=(255, 255, 255), width=3)
-        draw.text((112, 135), eyebrow, font=get_font(34, True), fill=(255, 177, 82))
-        headline_font = get_font(54 if len(headline) < 55 else 43, True)
-        draw_wrapped(draw, headline, 112, 240, headline_font, (255, 255, 255), 690, 18, 7)
-        draw_wrapped(draw, subline, 112, 810, get_font(30, False), (220, 228, 238), 690, 12, 3)
 
-        available_gallery = gallery_images or [image_path]
-        # Reorder product panels in every scene to create visible movement.
-        if len(available_gallery) == 1:
-            available_gallery = create_product_visual_variants(image_path, output_dir)
-        layouts = [[0, 1, 2, 3], [2, 0, 3, 1], [1, 3, 0, 2], [3, 2, 1, 0]]
-        panel_width, panel_height, gap = 444, 420, 18
-        start_x, start_y = 944, 116
-        for panel_index, image_index in enumerate(layouts[index % len(layouts)]):
-            panel_path = available_gallery[image_index % len(available_gallery)]
-            with Image.open(panel_path) as source:
-                source = source.convert('RGB')
-                source.thumbnail((panel_width - 20, panel_height - 20), Image.Resampling.LANCZOS)
-                panel = Image.new('RGB', (panel_width, panel_height), (248, 248, 248))
-                panel.paste(source, ((panel_width - source.width) // 2, (panel_height - source.height) // 2))
-            panel_x = start_x + (panel_index % 2) * (panel_width + gap)
-            panel_y = start_y + (panel_index // 2) * (panel_height + gap)
-            canvas.paste(panel, (panel_x, panel_y))
-            draw = ImageDraw.Draw(canvas)
-            draw.rounded_rectangle((panel_x - 4, panel_y - 4, panel_x + panel_width + 4, panel_y + panel_height + 4), radius=20, outline=(255, 255, 255), width=4)
+        # Selo "ACHADINHO SHOPEE!" (marca do canal) em todas as cenas.
+        _starburst(draw, 170, 150, 125, 98, 16, YELLOW, INK)
+        sticker_font = _font(POPPINS, 34)
+        for line_index, word in enumerate(("ACHADINHO", "SHOPEE!")):
+            width = draw.textbbox((0, 0), word, font=sticker_font)[2]
+            draw.text((170 - width / 2, 108 + line_index * 42), word, font=sticker_font, fill=INK)
+
+        eyebrow_font = _font(POPPINS, 34)
+        eyebrow_width = draw.textbbox((0, 0), eyebrow, font=eyebrow_font)[2]
+        draw.rounded_rectangle((330, 120, 330 + eyebrow_width + 56, 184), radius=32, fill=WHITE)
+        draw.text((358, 127), eyebrow, font=eyebrow_font, fill=ORANGE)
+
+        # Título em Anton (mesma fonte da thumbnail), última linha em amarelo.
+        text = str(headline).upper() if index in (0, 3) else str(headline)
+        family = ANTON if index in (0, 3) else POPPINS
+        size = 118 if index in (0, 3) else 68
+        while size > 40:
+            font = _font(family, size)
+            lines = _wrap(draw, text, font, 880)
+            if len(lines) <= 4 and len(lines) * size * 1.12 <= 500:
+                break
+            size -= 4
+        font = _font(family, size)
+        lines = _wrap(draw, text, font, 880)[:4]
+        y = 250 + max(0, (500 - int(len(lines) * size * 1.12)) // 2)
+        for line_index, line in enumerate(lines):
+            color = YELLOW if (index in (0, 3) and line_index == len(lines) - 1) else WHITE
+            draw.text((76, y + 5), line, font=font, fill=(90, 20, 0), stroke_width=6, stroke_fill=(90, 20, 0))
+            draw.text((72, y), line, font=font, fill=color, stroke_width=6, stroke_fill=INK)
+            y += int(size * 1.12)
+
+        sub_font = _font(POPPINS, 36)
+        sub_width = draw.textbbox((0, 0), subline, font=sub_font)[2]
+        draw.rounded_rectangle((72, 780, 72 + sub_width + 120 if index == 3 else 72 + sub_width + 56, 850), radius=35, fill=INK, outline=WHITE, width=4)
+        draw.text((100, 790), subline, font=sub_font, fill=YELLOW)
+        if index == 3:
+            arrow_x = 100 + sub_width + 22
+            draw.polygon([(arrow_x, 802), (arrow_x + 40, 802), (arrow_x + 20, 836)], fill=YELLOW)
+
         slide = output_dir / f"story-slide-{index + 1}.jpg"
         canvas.save(slide, "JPEG", quality=93, optimize=True)
         slides.append(slide)
@@ -572,32 +456,45 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, similar
 
 
 def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float):
-    """Render a four-scene slideshow with narration and synchronized subtitles."""
-    concat_file = output.with_suffix(".slides.txt")
-    segment = max(3.0, duration / max(1, len(slides)))
-    rows = []
-    for slide in slides:
-        safe_path = str(slide.resolve()).replace("'", "'\\''")
-        rows.extend([f"file '{safe_path}'", f"duration {segment:.3f}"])
-    safe_last = str(slides[-1].resolve()).replace("'", "'\\''")
-    rows.append(f"file '{safe_last}'")
-    concat_file.write_text("\n".join(rows), encoding="utf-8")
-    subtitle_path = str(subtitles.resolve()).replace(":", "\\:")
-    vf = (
-        "scale=1920:1080:force_original_aspect_ratio=decrease,"
-        "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,"
-        "zoompan=z='1.0+0.045*sin(on/115)':"
-        "x='iw/2-(iw/zoom/2)+18*sin(on/95)':"
-        "y='ih/2-(ih/zoom/2)+12*cos(on/125)':d=1:s=1920x1080:fps=30,"
-        f"subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=18,"
-        "PrimaryColour=&H00FFFFFF,BackColour=&HCC080D16,BorderStyle=3,Outline=0,"
-        "Shadow=0,Alignment=2,MarginV=28,WrapStyle=2'"
-    )
+    """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas."""
     import subprocess
+
+    count = max(1, len(slides))
+    fade = 0.45 if count > 1 else 0.0
+    # Cada cena dura o mesmo; as transições se sobrepõem, então somamos o tempo delas.
+    segment = max(2.5, (duration + fade * (count - 1)) / count)
+    frames = int(round(segment * 30))
+    inputs, filters = [], []
+    for index, slide in enumerate(slides):
+        inputs.extend(["-loop", "1", "-framerate", "30", "-t", f"{segment:.3f}", "-i", str(slide)])
+        zoom_in = index % 2 == 0
+        zoom = f"1.0+0.07*on/{frames}" if zoom_in else f"1.07-0.07*on/{frames}"
+        filters.append(
+            f"[{index}:v]scale=2304:1296,"
+            f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,"
+            f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{index}]"
+        )
+    last = "v0"
+    transitions = ["fade", "slideleft", "fade", "slideleft"]
+    for index in range(1, count):
+        offset = index * (segment - fade)
+        label = f"x{index}"
+        filters.append(
+            f"[{last}][v{index}]xfade=transition={transitions[index % len(transitions)]}:"
+            f"duration={fade:.2f}:offset={offset:.3f}[{label}]"
+        )
+        last = label
+    subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+    filters.append(
+        f"[{last}]subtitles=filename='{subtitle_path}':force_style='FontName=DejaVu Sans,FontSize=17,"
+        "PrimaryColour=&H00FFFFFF,BackColour=&HCC080D16,BorderStyle=3,Outline=0,"
+        "Shadow=0,Alignment=2,MarginV=14,WrapStyle=0'[vout]"
+    )
     subprocess.run([
-        "ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-i", str(audio), "-vf", vf, "-t", f"{duration:.3f}", "-shortest",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-pix_fmt", "yuv420p",
+        "ffmpeg", "-y", "-v", "error", *inputs, "-i", str(audio),
+        "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{count}:a",
+        "-t", f"{duration:.3f}", "-r", "30",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output),
     ], check=True)
     if not output.is_file() or output.stat().st_size < 100_000:
@@ -690,12 +587,12 @@ def main():
     if len(name) > len(display_name):
         print(f"PRODUCT_DISPLAY_NAME_COMPACTED: {name[:120]!r} -> {display_name!r}", flush=True)
     gallery_images = fetch_product_gallery_images(
-        str(product.get("product_url") or ""), item_id, day, image_path, max_images=8
+        str(product.get("product_url") or ""), item_id, day, image_path, max_images=8,
+        primary_image_url=image_url,
     )
     visual_images = gallery_images
     if len(gallery_images) == 1:
         visual_images = create_product_visual_variants(image_path, day)
-    similar_images = search_similar_images(name, image_path, day)
 
     highlights = {
         "casa e decoração": "Uma opção para compor os ambientes e deixar a casa com a sua cara.",
@@ -731,11 +628,12 @@ def main():
 
     trending_topic = str(product.get("trending_topic") or "").strip()
     narration = (
+        "Achadinho da Shopee! "
         f"{build_product_keyword_intro(display_name, keyword)} "
         f"{benefit} "
-        "Observe as imagens e confira no anúncio os materiais, medidas, recursos e o que acompanha o produto. "
+        "Observe as fotos do anúncio e confira os materiais, medidas, recursos e o que acompanha o produto. "
         f"{rating_line}"
-        "Para ver todos os detalhes e comprar, acesse o link que está na descrição deste vídeo. "
+        "Para ver o preço atualizado e comprar, use o primeiro link da descrição deste vídeo. "
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
 
@@ -773,14 +671,6 @@ def main():
         "Este vídeo contém link de afiliado. Podemos receber uma comissão por compras realizadas pelo link, sem custo adicional para você.",
     ])
 
-    credits = [
-        f"{item['title']} — {item['creator']} — licença {item['license']}: {item['url']}"
-        for item in similar_images
-        if item.get("url")
-    ]
-    if credits:
-        description_parts.extend(["", "CRÉDITOS DAS IMAGENS COMPLEMENTARES:", *credits])
-
     description_parts.extend([
         "",
         f"👉 Link para comprar {display_name}: {affiliate_url}",
@@ -800,15 +690,13 @@ def main():
                       suffix=f" | {keyword}")
     log_seo(audit, research)
 
-    scene = day / f"{stem}-scene.jpg"
     story_slides = make_story_slides(
-        display_name, keyword, image_path, similar_images, day, benefit, gallery_images=visual_images
+        display_name, keyword, image_path, day, benefit, gallery_images=visual_images
     )
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
     thumbnail = day / f"{stem}.jpg"
-    make_scene(display_name, image_path, similar_images, scene)
     asyncio.run(make_audio(narration, audio))
     probe = __import__("subprocess").run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -833,7 +721,6 @@ def main():
         "trend_match_terms": product.get("trend_match_terms", []),
         "original_product_name": original_name,
         "display_product_name": display_name,
-        "similar_images": [{k: v for k, v in item.items() if k != "path"} for item in similar_images],
         "product_gallery_images_used": len(gallery_images),
         "product_visual_variants_used": len(visual_images),
         "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",
@@ -843,7 +730,6 @@ def main():
     print(f"SHOPEE_VIDEO_READY: {video}")
     print(f"SEO_TITLE: {title}")
     print(f"SEO_TAGS: {', '.join(tags)}")
-    print(f"SIMILAR_IMAGES_USED: {len(similar_images)}")
     print(f"PRODUCT_GALLERY_PHOTOS_USED: {len(gallery_images)}")
     print(f"PRODUCT_VISUAL_VARIANTS_USED: {len(visual_images)}")
     print(f"PRODUCT_SOURCE: {feed['source']} | product_id={item_id} | slot={slot}")
