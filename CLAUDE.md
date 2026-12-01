@@ -16,6 +16,7 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 | Vídeo, narração e SEO | `generate_shopee_video.py` (4 cenas laranja com 1 foto oficial grande por cena, zoom lento e transições; galeria só da lista `images` do próprio anúncio; nome limpo `build_display_product_name`) |
 | Pesquisa de busca (YouTube Agent Skill) | `youtube_agent_research.py` (mesmo arquivo dos 3 canais; perfil Shopee em `CHANNEL_PROFILES`) |
 | Thumbnail | `thumbnails.py` → `make_shopee_thumbnail()` |
+| Shorts (mesmo produto, vertical 1080x1920) | `shorts.py` + `build_short_package()`; upload `upload_youtube.py --short` logo após o vídeo principal. Descrição: link de afiliado na 1ª linha, vídeo completo (link clicável) na 2ª. Marcador próprio `short-AAAA-MM-DD-slot-NN-…` (1 Short por horário, não ocupa o horário do vídeo principal). "Vídeo relacionado" não existe na API → não configurado |
 | Upload | `upload_youtube.py` (idempotência por horário: `YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED`) |
 | Agenda | `.github/workflows/youtube-shopee.yml` (crons por horário, aceita até 60 min de atraso) |
 | Monitor | `shopee-publication-watchdog.yml` + `video-automation/monitor/channel.json` (recupera até 240 min, máx. 3 tentativas) |
