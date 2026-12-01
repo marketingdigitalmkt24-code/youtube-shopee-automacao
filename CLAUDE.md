@@ -12,8 +12,8 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 ## Pipeline (o que já funciona)
 | Etapa | Arquivo |
 |---|---|
-| Produtos (API de afiliados Shopee) | `video-automation/affiliate/fetch_shopee_products.py` (secrets `SHOPEE_APP_ID`, `SHOPEE_APP_SECRET`) |
-| Vídeo, narração e SEO | `generate_shopee_video.py` (fotos oficiais do anúncio, nome limpo `build_display_product_name`) |
+| Produtos (API de afiliados Shopee) | `video-automation/affiliate/fetch_shopee_products.py` (secrets `SHOPEE_APP_ID`, `SHOPEE_APP_SECRET`); `rank_products()` ordena por vendas, avaliação (≥ 4,2), comissão e nome buscável |
+| Vídeo, narração e SEO | `generate_shopee_video.py` (4 cenas laranja com 1 foto oficial grande por cena, zoom lento e transições; galeria só da lista `images` do próprio anúncio; nome limpo `build_display_product_name`) |
 | Pesquisa de busca (YouTube Agent Skill) | `youtube_agent_research.py` (mesmo arquivo dos 3 canais; perfil Shopee em `CHANNEL_PROFILES`) |
 | Thumbnail | `thumbnails.py` → `make_shopee_thumbnail()` |
 | Upload | `upload_youtube.py` (idempotência por horário: `YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED`) |
@@ -45,5 +45,3 @@ Branch → commit → dry-run → PR → merge squash no `main`. Outras sessões
 
 ## O que ainda dá para trazer do canal Instagram
 - Cron de recuperação a cada 30 min com `next_due_slot.py` (hoje a recuperação depende do watchdog).
-- No upload (`upload_youtube.py`): `defaultLanguage`/`defaultAudioLanguage = pt-BR` e `notifySubscribers=True` (ainda não estão aqui).
-- Remover o gatilho de teste único `.github/test-publish-20261130-1945.txt` / `ONE_TIME_1945_TEST` do `youtube-shopee.yml`.

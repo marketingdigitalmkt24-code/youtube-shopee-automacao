@@ -199,7 +199,9 @@ def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 
     # publication flowing with real affiliate offers rather than aborting.
     payloads = [(build_payload(keyword, sort_type=sort_type), keyword)]
     if keyword.strip():
-        payloads.append((build_payload("", sort_type=sort_type), keyword))
+        # Ofertas globais não pertencem à categoria pedida: keyword vazia para que a
+        # categoria seja inferida pelo título do produto (evita "Parafusadeira | moda").
+        payloads.append((build_payload("", sort_type=sort_type), ""))
     last_error = None
     for payload_index, (payload, result_keyword) in enumerate(payloads):
         attempts = 3 if payload_index == 0 else 5
@@ -255,6 +257,71 @@ def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 
     raise RuntimeError(f"Falha na API oficial da Shopee: {last_error}")
 
 
+def _number(value) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def product_score(product: dict) -> float:
+    """Pontuação dos "melhores produtos": vendas reais, avaliação, comissão e um título buscável.
+
+    - vendas (escala log: 10 mil vendas não valem 1000x 10 vendas);
+    - avaliação (abaixo de 4,5 perde muito; sem avaliação fica neutra);
+    - taxa de comissão (o canal vive do afiliado);
+    - SEO: nome curto e legível rende título/miniatura melhores e casa com a busca.
+    """
+    import math
+    import re
+
+    sales = max(0.0, _number(product.get("sales")))
+    rating = _number(product.get("rating"))
+    commission = max(0.0, min(0.5, _number(product.get("commission_rate"))))
+    score = math.log10(1 + sales) * 10
+    if rating > 0:
+        score += (rating - 4.0) * 12
+    score += commission * 60
+    name = str(product.get("name") or "")
+    words = re.findall(r"[A-Za-zÀ-ÿ]{3,}", name)
+    if len(words) < 2:
+        score -= 8
+    if len(name) > 150:
+        score -= 3
+    if re.search(r"(?i)\b(?:frete\s+gr[aá]tis|pronta\s+entrega|envio\s+imediato|promo[cç][aã]o)\b", name):
+        score -= 2
+    if product.get("trending_topic"):
+        score += 5
+    if str(product.get("keyword") or "").strip():
+        score += 2  # oferta da categoria pedida (não do fallback global)
+    return round(score, 3)
+
+
+def is_eligible_product(product: dict) -> bool:
+    """Bloqueia ofertas fracas: avaliação baixa informada ou nome sem identidade."""
+    rating = _number(product.get("rating"))
+    if 0 < rating < 4.2:
+        return False
+    import re
+    return len(re.findall(r"[A-Za-zÀ-ÿ]{3,}", str(product.get("name") or ""))) >= 2
+
+
+def rank_products(products: list[dict]) -> list[dict]:
+    """Ordena pelos melhores produtos; mantém os inelegíveis só no fim (nunca zera a lista)."""
+    unique, seen = [], set()
+    for product in products:
+        item_id = str(product.get("item_id") or "")
+        if item_id and item_id not in seen:
+            seen.add(item_id)
+            product["quality_score"] = product_score(product)
+            unique.append(product)
+    eligible = [item for item in unique if is_eligible_product(item)]
+    rest = [item for item in unique if not is_eligible_product(item)]
+    eligible.sort(key=lambda item: item["quality_score"], reverse=True)
+    rest.sort(key=lambda item: item["quality_score"], reverse=True)
+    return eligible + rest
+
+
 def discovery_mode_for_slot(slot: int) -> str:
     """Cycle publications in a predictable Trends -> best sellers -> recent order."""
     if slot < 1:
@@ -286,7 +353,15 @@ def main() -> None:
     else:
         products = fetch_products(keyword, app_id, app_secret, sort_type=1)
         discovery_mode = "shopee_recent"
+    products = rank_products(products)
     print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
+    for product in products[:5]:
+        print(
+            "TOP_PRODUCT: "
+            f"score={product.get('quality_score')} sales={product.get('sales')} "
+            f"rating={product.get('rating')} commission={product.get('commission_rate')} "
+            f"| {str(product.get('name'))[:80]}"
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "ok": True,

@@ -66,7 +66,7 @@ def validate_video(video: Path, metadata: dict):
     validate_spoken_keyword(subtitles, metadata)
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,codec_name,width,height",
+         "format=duration:stream=codec_type,codec_name,width,height,duration",
          "-of", "json", str(video)],
         capture_output=True, text=True, check=True,
     )
@@ -79,6 +79,12 @@ def validate_video(video: Path, metadata: dict):
         raise RuntimeError("Vídeo precisa estar em H.264, 1920x1080 e horizontal 16:9.")
     if not audio or audio.get("codec_name") != "aac":
         raise RuntimeError("Trilha de narração AAC ausente.")
+    try:
+        image_duration = float(image.get("duration") or duration)
+    except (TypeError, ValueError):
+        image_duration = duration
+    if image_duration < duration * 0.9:
+        raise RuntimeError(f"Trilha de vídeo ({image_duration:.1f}s) mais curta que a narração ({duration:.1f}s).")
     if duration < 8 or duration > 180:
         raise RuntimeError(f"Duração fora do intervalo permitido: {duration:.1f}s.")
     assert_media_quality(video, duration)
@@ -239,6 +245,8 @@ def main():
                 "description": metadata["description"][:5000],
                 "categoryId": category_id,
                 "tags": metadata["tags"][:20],
+                "defaultLanguage": "pt-BR",
+                "defaultAudioLanguage": "pt-BR",
             },
             "status": {
                 "privacyStatus": privacy_status,
@@ -246,7 +254,7 @@ def main():
             },
         },
         media_body=MediaFileUpload(str(video), mimetype="video/mp4", resumable=True),
-        notifySubscribers=False,
+        notifySubscribers=privacy_status == "public",
     )
     response = request.execute()
     video_id = response.get("id")

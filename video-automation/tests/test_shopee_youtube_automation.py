@@ -34,10 +34,11 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         for hour, minute in shopee.SCHEDULE[:10]:
             self.assertRegex(workflow, rf"\({hour},\s*{minute}\)")
         self.assertNotRegex(workflow, r"\(16,\s*30\)")
-        self.assertEqual(workflow.count('    - cron: "'), 11)
-        self.assertIn('cron: "45 22 30 11 *"', workflow)
+        self.assertEqual(workflow.count('    - cron: "'), 10)
+        # O gatilho de teste único de 30/11 foi removido (nunca publicar por push).
+        self.assertNotIn('ONE_TIME_1945_TEST', workflow)
+        self.assertNotIn('45 22 30 11', workflow)
         self.assertIn('SCHEDULE_CRON', workflow)
-        self.assertIn('2026-11-30', workflow)
         self.assertIn("  schedule:", workflow)
         self.assertNotIn("  schedule:", dispatcher)
         self.assertIn("accept runs up to 60 minutes", workflow)
@@ -125,7 +126,7 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             Image.new("RGB", (900, 900), (230, 230, 230)).save(product_image)
             visual_variants = shopee.create_product_visual_variants(product_image, output_dir)
             slides = shopee.make_story_slides(
-                "Produto de teste", "cozinha", product_image, [], output_dir,
+                "Produto de teste", "cozinha", product_image, output_dir,
                 "Pode trazer praticidade para a rotina.", gallery_images=visual_variants
             )
             self.assertEqual(len(slides), 4)
@@ -140,6 +141,14 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             shopee.render_story_video(slides, audio, subtitles, video, 12.0)
             self.assertTrue(video.is_file())
             self.assertGreater(video.stat().st_size, 100_000)
+            probe = subprocess.run([
+                "ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", str(video),
+            ], capture_output=True, text=True, check=True)
+            stream = json.loads(probe.stdout)["streams"][0]
+            self.assertEqual((stream["width"], stream["height"]), (1920, 1080))
+            # A imagem precisa cobrir toda a narração (30 fps x 12 s), não só o começo.
+            self.assertGreaterEqual(int(stream["nb_read_frames"]), 340)
 
     def test_thumbnail_is_product_first_and_1280x720(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -263,29 +272,60 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             self.assertEqual(gallery, [primary])
             request.assert_not_called()
 
-    def test_licensed_image_search_uses_openverse_and_commons_fallback(self):
-        class EmptyResponse:
-            def raise_for_status(self):
-                return None
+    def test_generator_never_uses_images_from_outside_the_product_listing(self):
+        # Regra 2 do canal: nada de Openverse/Wikimedia (imagens de outros produtos).
+        source = (ROOT / "video-automation" / "affiliate" / "generate_shopee_video.py").read_text(encoding="utf-8")
+        self.assertNotIn("openverse", source.lower())
+        self.assertNotIn("wikimedia", source.lower())
+        self.assertFalse(hasattr(shopee, "search_similar_images"))
 
-            def json(self):
-                return {"results": []} if "openverse" in self.url else {}
-
-            def __init__(self, url):
-                self.url = url
+    def test_product_gallery_uses_only_the_listing_image_array(self):
+        import io
 
         with tempfile.TemporaryDirectory() as folder:
-            with patch.object(
-                shopee.requests, "get",
-                side_effect=lambda url, **kwargs: EmptyResponse(url),
-            ) as request:
-                result = shopee.search_similar_images(
-                    "Forma pão mel", Path(folder) / "official.jpg", Path(folder)
+            output_dir = Path(folder)
+            primary = output_dir / "primary.jpg"
+            Image.new("RGB", (500, 500), (230, 230, 230)).save(primary)
+            buffer = io.BytesIO()
+            Image.new("RGB", (600, 600), (120, 180, 220)).save(buffer, format="JPEG")
+
+            class FakeResponse:
+                def __init__(self, url, text="", content=b"", content_type="text/html"):
+                    self.url, self.text, self.content = url, text, content
+                    self.headers = {"Content-Type": content_type}
+
+                def raise_for_status(self):
+                    return None
+
+            page_html = (
+                '<script>{"recommend":{"images":["outroproduto1","outroproduto2"]},'
+                '"item":{"images":["fotoprincipal1","fotodetalhe22"]}}</script>'
+                '<img src="https://down-br.img.susercontent.com/file/bannerdaloja9">'
+            )
+            requested = []
+
+            def fake_get(url, **kwargs):
+                requested.append(url)
+                if "shopee.com.br/product" in url:
+                    return FakeResponse(url, text=page_html)
+                return FakeResponse(url, content=buffer.getvalue() if "fotodetalhe22" in url else b"", content_type="image/jpeg")
+
+            with patch.object(shopee.requests, "get", side_effect=fake_get):
+                shopee.fetch_product_gallery_images(
+                    "https://shopee.com.br/product/1/2", "2", output_dir, primary,
+                    primary_image_url="https://down-br.img.susercontent.com/file/fotoprincipal1",
                 )
-            self.assertEqual(result, [])
-            called_urls = [call.args[0] for call in request.call_args_list]
-            self.assertTrue(any("api.openverse.org" in url for url in called_urls))
-            self.assertTrue(any("commons.wikimedia.org" in url for url in called_urls))
+            image_requests = [url for url in requested if "susercontent" in url]
+            self.assertTrue(image_requests)
+            self.assertTrue(all("fotoprincipal1" in url or "fotodetalhe22" in url for url in image_requests))
+
+    def test_product_ranking_prefers_sales_rating_and_commission(self):
+        weak = {"item_id": "1", "name": "Garrafa Térmica Inox", "sales": 20, "rating": 4.5, "commission_rate": "0.03", "keyword": "cozinha"}
+        strong = {"item_id": "2", "name": "Mini Processador Elétrico", "sales": 9000, "rating": 4.9, "commission_rate": "0.08", "keyword": "cozinha"}
+        bad_rating = {"item_id": "3", "name": "Fone Bluetooth Sem Fio", "sales": 50000, "rating": 3.6, "commission_rate": "0.1", "keyword": "cozinha"}
+        ranked = feed.rank_products([weak, bad_rating, strong, dict(strong)])
+        self.assertEqual([item["item_id"] for item in ranked], ["2", "1", "3"])
+        self.assertGreater(ranked[0]["quality_score"], ranked[1]["quality_score"])
 
     def test_clean_product_name_removes_duplicate_quantity_range(self):
         self.assertEqual(
@@ -376,7 +416,9 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
             products = feed.fetch_products("cozinha", "app-id", "app-secret", sort_type=1)
         self.assertEqual(post.call_count, 4)
         self.assertEqual(products[0]["item_id"], "789")
-        self.assertEqual(products[0]["keyword"], "cozinha")
+        # Oferta global não é da categoria pedida: a categoria vem do título do produto.
+        self.assertEqual(products[0]["keyword"], "")
+        self.assertEqual(shopee.infer_product_category("Parafusadeira Furadeira 25V", ""), "ferramentas")
 
     def test_shopee_retries_repeated_system_errors_with_backoff(self):
         valid = {"data": {"productOfferV2": {"nodes": [
