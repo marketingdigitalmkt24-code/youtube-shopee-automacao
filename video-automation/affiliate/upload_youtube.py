@@ -16,7 +16,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from googleapiclient.errors import HttpError
 
-from video_common import release_marker_exists, upload_release_marker
+from video_common import assert_media_quality, release_marker_exists, slot_production_markers, upload_release_marker
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -81,6 +81,7 @@ def validate_video(video: Path, metadata: dict):
         raise RuntimeError("Trilha de narração AAC ausente.")
     if duration < 8 or duration > 180:
         raise RuntimeError(f"Duração fora do intervalo permitido: {duration:.1f}s.")
+    assert_media_quality(video, duration)
     if not metadata.get("title") or not metadata.get("description") or not metadata.get("tags"):
         raise RuntimeError("Metadados SEO incompletos.")
     if metadata.get("channel") == "shopee":
@@ -130,6 +131,10 @@ def expected_channel_id(youtube, channel: str) -> str:
     return expected
 
 
+def production_marker_name(date: str, slot: int, prefix: str, content_id: str) -> str:
+    return f"{date}-slot-{slot:02d}-{prefix}-{content_id}.json"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", choices=("shopee", "instagram"), required=True)
@@ -164,7 +169,6 @@ def main():
     if not content_id:
         raise RuntimeError("Identificador editorial ausente.")
     prefix = "product" if args.channel == "shopee" else "topic"
-    marker_name = f"{args.date}-slot-{args.slot:02d}-{prefix}-{content_id}.json"
     print(f"READY: {video.name} | {metadata['title']} | duration={duration:.1f}s", flush=True)
 
     privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
@@ -172,8 +176,13 @@ def main():
         raise RuntimeError("Visibilidade de upload inválida.")
     if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
         raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
+    marker_name = production_marker_name(args.date, args.slot, prefix, content_id)
+    if privacy_status != "public":
+        # Testes privados ficam registrados à parte e nunca ocupam um horário de produção.
+        marker_name = "test-" + marker_name
 
     if args.register_existing_video_id:
+        marker_name = production_marker_name(args.date, args.slot, prefix, content_id)
         youtube = youtube_client(args.channel)
         channel_id = expected_channel_id(youtube, args.channel)
         existing = youtube.videos().list(
@@ -199,7 +208,7 @@ def main():
             "slot": args.slot,
             "content_id": content_id,
             "title": item.get("snippet", {}).get("title", metadata["title"]),
-            "privacy_status": privacy_status,
+            "privacy_status": "public",
             "marker_name": marker_name,
         }
         upload_release_marker(args.channel, args.date, marker_name, marker)
@@ -212,6 +221,12 @@ def main():
     if release_marker_exists(args.channel, args.date, marker_name):
         print(f"YOUTUBE_SKIP_DUPLICATE: {marker_name}", flush=True)
         return 0
+    if privacy_status == "public":
+        # Proteção por horário: um novo produto não pode ser publicado num horário já ocupado.
+        occupied = slot_production_markers(args.channel, args.date, args.slot)
+        if occupied:
+            print(f"YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED: {occupied[0]}", flush=True)
+            return 0
 
     youtube = youtube_client(args.channel)
     channel_id = expected_channel_id(youtube, args.channel)
@@ -260,10 +275,21 @@ def main():
         "slot": args.slot,
         "content_id": content_id,
         "title": metadata["title"],
-        "privacy_status": "public",
+        "privacy_status": privacy_status,
         "marker_name": marker_name,
+        "url": f"https://www.youtube.com/watch?v={video_id}",
+        "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "github_run": os.getenv("GITHUB_RUN_ID", ""),
     }
-    upload_release_marker(args.channel, args.date, marker_name, marker)
+    for attempt in range(3):
+        try:
+            upload_release_marker(args.channel, args.date, marker_name, marker)
+            break
+        except Exception as error:  # o vídeo já está no ar: insistir no ledger evita reenvio duplicado
+            if attempt == 2:
+                print(f"YOUTUBE_LEDGER_WRITE_FAILED: video {video_id} publicado; registre com existing_video_id. {error}", flush=True)
+                raise
+            time.sleep(5 * (attempt + 1))
     print(f"YOUTUBE_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
     if not thumbnail_ok:
         print("YOUTUBE_PUBLISHED_WITHOUT_CUSTOM_THUMBNAIL: publicação concluída e protegida contra duplicidade.", flush=True)

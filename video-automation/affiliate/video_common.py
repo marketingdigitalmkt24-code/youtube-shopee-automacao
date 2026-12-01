@@ -227,3 +227,42 @@ def release_marker_exists(channel: str, date: str, marker_name: str) -> bool:
     return marker_name in {
         item.get("name") for item in list_release_assets(session, repository, release)
     }
+
+
+def slot_production_markers(channel: str, date: str, slot: int) -> list[str]:
+    """Marcadores públicos já registrados para o horário (testes privados começam com "test-")."""
+    repository, session, release = find_monthly_release(channel, date, create=False)
+    if release is None:
+        return []
+    prefix = f"{date}-slot-{int(slot):02d}-"
+    return sorted(
+        item.get("name", "") for item in list_release_assets(session, repository, release)
+        if item.get("name", "").startswith(prefix)
+    )
+
+
+def media_quality_report(video: Path, duration: float) -> dict:
+    """Mede tela preta e silêncio com FFmpeg (gratuito) para bloquear vídeos vazios ou mudos."""
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(video),
+         "-vf", "blackdetect=d=0.5:pix_th=0.08", "-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    )
+    log = result.stderr
+    black = sum(float(value) for value in re.findall(r"black_duration:([0-9.]+)", log))
+    mean = re.search(r"mean_volume:\s*(-?[0-9.]+|-inf) dB", log)
+    mean_volume = float(mean.group(1)) if mean and mean.group(1) != "-inf" else -200.0
+    return {
+        "black_ratio": black / duration if duration > 0 else 1.0,
+        "mean_volume_db": mean_volume,
+    }
+
+
+def assert_media_quality(video: Path, duration: float) -> dict:
+    report = media_quality_report(video, duration)
+    if report["black_ratio"] > 0.25:
+        raise RuntimeError(f"Vídeo com tela preta/vazia em {report['black_ratio']:.0%} da duração.")
+    if report["mean_volume_db"] < -45:
+        raise RuntimeError(f"Narração ausente ou inaudível (volume médio {report['mean_volume_db']:.1f} dB).")
+    print(f"MEDIA_QUALITY_OK: tela_preta={report['black_ratio']:.0%} volume_medio={report['mean_volume_db']:.1f}dB", flush=True)
+    return report
