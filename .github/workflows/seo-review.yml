@@ -1,0 +1,45 @@
+name: SEO — revisão semanal (YouTube Agent Skill)
+run-name: "SEO semanal shopee — ${{ github.event_name }}"
+
+on:
+  schedule:
+    - cron: "17 12 * * 1"   # segunda-feira 09:17 (Brasília)
+    - cron: "17 12 * * 4"   # quinta-feira 09:17 (Brasília)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seo-review-shopee
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Instalar dependências
+        run: pip install "requests>=2.31"
+      - name: Analisar desempenho do canal e atualizar aprendizados
+        run: python video-automation/seo/seo_performance_review.py --channel shopee
+      - name: Salvar aprendizados na main
+        run: |
+          git config user.name "seo-review-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add video-automation/seo/
+          if git diff --cached --quiet; then echo "Sem mudanças."; exit 0; fi
+          git commit -m "SEO: aprendizados semanais do canal shopee [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

@@ -16,7 +16,9 @@ from zoneinfo import ZoneInfo
 
 import edge_tts
 import requests
-from youtube_agent_research import research_keyword
+from youtube_agent_research import (build_tags, choose_variant, hashtags_line, load_learnings,
+                                    log_seo, relevant_suggestions, research_keyword, seo_audit,
+                                    trim_words)
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 from video_common import (
@@ -623,6 +625,25 @@ def build_product_seo_title(name: str, keyword: str) -> str:
     return f"{name[:100 - len(suffix)].rstrip()}{suffix}"
 
 
+def build_product_search_title(display_name: str, keyword: str, hook: str = "") -> str:
+    """Título para busca: produto + "Shopee" (termo de altíssima busca) + gancho + categoria.
+
+    Ex.: "Mini Processador Elétrico da Shopee: vale a pena? | cozinha".
+    O nome do produto fica no início; se não couber, o gancho sai antes do produto ser cortado.
+    """
+    name = build_display_product_name(display_name)
+    keyword = str(keyword).strip()
+    suffix = f" | {keyword}" if keyword else ""
+    if hook.lower() == "achadinho da shopee":
+        base, hook = f"Achadinho da Shopee: {name}", ""
+    else:
+        base = name if "shopee" in name.lower() else f"{name} da Shopee"
+    for candidate in (f"{base}: {hook}{suffix}" if hook else "", f"{base}{suffix}"):
+        if candidate and len(candidate) <= 100:
+            return candidate
+    return f"{trim_words(base, 100 - len(suffix))}{suffix}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--products-json", type=Path, required=True)
@@ -718,8 +739,14 @@ def main():
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
 
-    title = build_product_seo_title(display_name, keyword)
-    research = research_keyword(f"{name} {keyword}", "shopee")
+    # YouTube Agent Skill: buscas reais (autocomplete) do produto e da categoria na Shopee.
+    learnings = load_learnings("shopee")
+    research = research_keyword(display_name, "shopee",
+                                extra_seeds=[f"{display_name} shopee", f"{keyword} shopee"])
+    hook = choose_variant("shopee", ["vale a pena?", "veja antes de comprar", "achadinho da Shopee"],
+                          seed=int(item_id) + slot, learnings=learnings)
+    title = build_product_search_title(display_name, keyword, hook)
+    suggestions = relevant_suggestions(research, f"{display_name} {keyword}", "shopee", learnings)
 
     site_url = os.getenv("SHOPEE_SITE_URL", "").strip()
     if not site_url:
@@ -727,13 +754,12 @@ def main():
         if feed_url.endswith("/api/youtube-products"):
             site_url = feed_url.removesuffix("/api/youtube-products")
 
+    # Link na 1ª linha (visível antes de "mais") e o nome do produto + "Shopee" na 2ª.
     description_parts = [
-        display_name,
+        f"🛒 COMPRE AQUI (link oficial Shopee): {affiliate_url}",
+        f"{display_name} da Shopee — {keyword}: veja fotos, detalhes e onde comprar com segurança.",
         "",
-        "🛒🔥 COMPRE AQUI — LINK OFICIAL DE AFILIADO:",
-        f"👉 {affiliate_url}",
-        "",
-        f"Conheça {display_name}, na categoria {keyword}. {benefit} Veja fotos e confira as características e a disponibilidade diretamente na Shopee.",
+        f"Conheça {display_name}, um achadinho da Shopee na categoria {keyword}. {benefit} Veja fotos e confira as características, o preço atualizado e a disponibilidade diretamente na Shopee.",
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):
@@ -755,20 +781,24 @@ def main():
     if credits:
         description_parts.extend(["", "CRÉDITOS DAS IMAGENS COMPLEMENTARES:", *credits])
 
-    relevant_hashtags = []
-    for candidate in [hashtag(display_name), hashtag(keyword), "#Shopee", "#Achadinhos"]:
-        if candidate and candidate.lower() not in {value.lower() for value in relevant_hashtags}:
-            relevant_hashtags.append(candidate)
-    description_parts.extend(["", " ".join(relevant_hashtags[:5])])
+    description_parts.extend([
+        "",
+        f"👉 Link para comprar {display_name}: {affiliate_url}",
+        "Inscreva-se no canal e ative o sininho para ver novos achadinhos da Shopee todos os dias.",
+        "",
+        hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4),
+    ])
     description = "\n".join(description_parts)
 
-    tag_candidates = [
-        display_name, f"{display_name} shopee", keyword, "shopee", "achadinhos shopee",
-        "produtos shopee", "compras online", "ofertas online",
-        *sorted(words(name)),
-        *sorted(words(keyword)),
-    ]
-    tags = list(dict.fromkeys(tag.strip() for tag in tag_candidates if tag.strip()))[:20]
+    tags = build_tags([
+        display_name, f"{display_name} shopee", f"{keyword} shopee", keyword,
+        *suggestions[:10], f"{display_name} vale a pena", "achadinhos shopee", "achadinhos da shopee",
+        "shopee", "produtos shopee", "compras online",
+        *sorted(words(name)), *sorted(words(keyword)),
+    ], max_tags=20, channel="shopee")
+    audit = seo_audit(title, description, tags, display_name, link=affiliate_url, channel="shopee",
+                      suffix=f" | {keyword}")
+    log_seo(audit, research)
 
     scene = day / f"{stem}-scene.jpg"
     story_slides = make_story_slides(
@@ -793,7 +823,8 @@ def main():
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
         "content_type": "shopee_product", "title": title, "primary_keyword": keyword,
-        "youtube_agent_research": research, "spoken_keyword": keyword, "description": description,
+        "youtube_agent_research": research, "seo_audit": audit, "title_hook": hook,
+        "spoken_keyword": keyword, "description": description,
         "tags": tags, "video": str(video), "thumbnail": str(thumbnail),
         "subtitles": str(subtitles), "product_id": item_id,
         "affiliate_url": affiliate_url, "source": feed["source"],
