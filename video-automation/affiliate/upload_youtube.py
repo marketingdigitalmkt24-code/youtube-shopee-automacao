@@ -266,7 +266,6 @@ def main():
             f"Detalhe: {error}",
             flush=True,
         )
-    verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
     marker = {
         "channel": args.channel,
         "channel_id": channel_id,
@@ -290,6 +289,8 @@ def main():
                 print(f"YOUTUBE_LEDGER_WRITE_FAILED: video {video_id} publicado; registre com existing_video_id. {error}", flush=True)
                 raise
             time.sleep(5 * (attempt + 1))
+    # Registrado antes da verificação: se ela falhar, um novo disparo não reenvia o vídeo.
+    verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
     print(f"YOUTUBE_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
     if not thumbnail_ok:
         print("YOUTUBE_PUBLISHED_WITHOUT_CUSTOM_THUMBNAIL: publicação concluída e protegida contra duplicidade.", flush=True)
