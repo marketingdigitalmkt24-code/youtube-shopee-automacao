@@ -332,6 +332,25 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         )
         self.assertEqual(shopee.build_display_product_name("Mini Processador Elétrico"), "Mini Processador Elétrico")
 
+    def test_newest_mode_ranks_most_recent_offers_first(self):
+        # itemId da Shopee é crescente: ID maior = anúncio mais novo.
+        old_hit = {"item_id": "21598077638", "name": "Garrafa Térmica Inox", "sales": 90000, "rating": 4.9}
+        new_item = {"item_id": "58212431677", "name": "Mini Processador Elétrico", "sales": 15, "rating": 4.7}
+        new_bad = {"item_id": "58300000000", "name": "Fone Bluetooth Sem Fio", "sales": 5, "rating": 3.1}
+        no_sales = {"item_id": "58400000000", "name": "Organizador De Gaveta", "sales": 0}
+        ranked = feed.rank_products([old_hit, new_bad, no_sales, new_item], mode="newest")
+        self.assertEqual([item["item_id"][:3] for item in ranked], ["582", "215", "584", "583"])
+        # Nos modos Trends/mais vendidos a pontuação (vendas etc.) continua mandando.
+        self.assertEqual(feed.rank_products([new_item, old_hit])[0]["item_id"], "21598077638")
+        self.assertIn("periodStartTime", json.loads(feed.build_payload("cozinha"))["query"])
+
+    def test_daily_rotation_alternates_trends_best_sellers_and_new(self):
+        modes = [feed.discovery_mode_for_slot(slot) for slot in range(1, 11)]
+        self.assertEqual(modes[:3], ["google_trends", "best_selling", "recent"])
+        self.assertEqual(modes.count("google_trends"), 4)
+        self.assertEqual(modes.count("best_selling"), 3)
+        self.assertEqual(modes.count("recent"), 3)
+
     def test_product_ranking_prefers_sales_rating_and_commission(self):
         weak = {"item_id": "1", "name": "Garrafa Térmica Inox", "sales": 20, "rating": 4.5, "commission_rate": "0.03", "keyword": "cozinha"}
         strong = {"item_id": "2", "name": "Mini Processador Elétrico", "sales": 9000, "rating": 4.9, "commission_rate": "0.08", "keyword": "cozinha"}
