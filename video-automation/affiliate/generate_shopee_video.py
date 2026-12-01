@@ -477,116 +477,16 @@ def make_product_thumbnail(
     product_name: str,
     output: Path,
     product_visuals: list[Path] | None = None,
+    keyword: str = "",
 ):
-    """Create a free, product-specific 16:9 collage thumbnail from official listing photos."""
-    width, height = 1280, 720
-    background = Image.new("RGB", (width, height), (18, 20, 29))
-    pixels = background.load()
+    """Click-oriented "Achadinhos Shopee" thumbnail from the official listing photos.
 
-    # Dark-to-warm gradient, with a bright orange glow behind the product collage.
-    for y in range(height):
-        for x in range(width):
-            glow = max(0.0, 1.0 - (((x - 950) / 650) ** 2 + ((y - 330) / 540) ** 2) ** 0.5)
-            pixels[x, y] = (
-                int(12 + 34 * glow + 5 * y / height),
-                int(16 + 19 * glow + 3 * y / height),
-                int(25 + 9 * glow),
-            )
+    See thumbnails.py: orange sunburst, product photo as the hero, short
+    product headline, category pill and "link na descrição" call to action.
+    """
+    from thumbnails import make_shopee_thumbnail
 
-    draw = ImageDraw.Draw(background)
-    draw.rounded_rectangle((42, 34, 440, 104), radius=18, fill=(255, 190, 0))
-    draw.text((66, 49), "ACHADINHO SHOPEE", font=get_font(30, True), fill=(20, 23, 30))
-
-    # Product name is the headline; keep it short enough to read on mobile.
-    clean = re.sub(r"\s+", " ", product_name).strip()
-    words_list = clean.split()
-    title_font = get_font(59, True)
-    lines = []
-    current = ""
-    for word in words_list:
-        candidate = (current + " " + word).strip()
-        if draw.textbbox((0, 0), candidate, font=title_font)[2] <= 565:
-            current = candidate
-        else:
-            if current:
-                lines.append(current)
-            current = word
-        if len(lines) == 3:
-            break
-    if current and len(lines) < 3:
-        lines.append(current)
-    while len(lines) > 2 and title_font.size > 42:
-        title_font = get_font(title_font.size - 3, True)
-        lines = []
-        current = ""
-        for word in words_list:
-            candidate = (current + " " + word).strip()
-            if draw.textbbox((0, 0), candidate, font=title_font)[2] <= 565:
-                current = candidate
-            else:
-                if current:
-                    lines.append(current)
-                current = word
-            if len(lines) >= 3:
-                break
-        if current and len(lines) < 3:
-            lines.append(current)
-
-    y = 142
-    for index, line in enumerate(lines[:3]):
-        fill = (255, 205, 0) if index == len(lines[:3]) - 1 else (255, 255, 255)
-        draw.text((48, y), line.upper(), font=title_font, fill=fill,
-                  stroke_width=2, stroke_fill=(4, 7, 13))
-        y += title_font.size + 12
-
-    # Three useful prompts, without inventing product performance claims.
-    bullet_font = get_font(25, True)
-    bullets = ("VEJA OS DETALHES", "CONFIRA MEDIDAS E OPÇÕES", "LINK NA DESCRIÇÃO")
-    bullet_y = max(365, y + 12)
-    for label in bullets:
-        draw.ellipse((55, bullet_y + 2, 91, bullet_y + 38), outline=(255, 205, 0), width=5)
-        draw.line((64, bullet_y + 20, 73, bullet_y + 29), fill=(255, 205, 0), width=5)
-        draw.line((73, bullet_y + 29, 84, bullet_y + 12), fill=(255, 205, 0), width=5)
-        draw.text((108, bullet_y + 1), label, font=bullet_font, fill=(255, 255, 255))
-        bullet_y += 57
-
-    draw.rounded_rectangle((48, 590, 615, 674), radius=28, fill=(225, 24, 30),
-                           outline=(255, 255, 255), width=4)
-    draw.text((92, 608), "COMPRE AGORA!", font=get_font(38, True), fill=(255, 255, 255),
-              stroke_width=1, stroke_fill=(120, 0, 0))
-
-    # Reuse official product gallery photos (or free crops made from the listing photo).
-    # Never fetch paid stock or call an image-generation API.
-    candidates = []
-    for candidate in (product_visuals or []) + [product_image]:
-        try:
-            path = Path(candidate)
-            if path.is_file() and path not in candidates:
-                with Image.open(path) as check:
-                    check.verify()
-                candidates.append(path)
-        except (OSError, ValueError):
-            continue
-    if not candidates:
-        raise RuntimeError("Não há imagem oficial válida para criar a thumbnail do produto.")
-
-    panel_specs = [
-        (660, 56, 1228, 386),
-        (660, 408, 935, 674),
-        (953, 408, 1228, 674),
-    ]
-    for index, (left, top, right, bottom) in enumerate(panel_specs):
-        draw.rounded_rectangle((left, top, right, bottom), radius=28,
-                               fill=(250, 249, 245), outline=(255, 255, 255), width=5)
-        path = candidates[index % len(candidates)]
-        with Image.open(path) as source:
-            photo = source.convert("RGB")
-            photo.thumbnail((right - left - 28, bottom - top - 28), Image.Resampling.LANCZOS)
-            panel = Image.new("RGB", (right - left - 28, bottom - top - 28), (250, 249, 245))
-            panel.paste(photo, ((panel.width - photo.width) // 2, (panel.height - photo.height) // 2))
-        background.paste(panel, (left + 14, top + 14))
-
-    background.save(output, "JPEG", quality=95, optimize=True)
+    make_shopee_thumbnail([product_image, *(product_visuals or [])], product_name, output, keyword=keyword)
 
 
 def make_scene(product_name: str, image_path: Path, similar_images: list[dict], output: Path):
@@ -888,7 +788,7 @@ def main():
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
     render_story_video(story_slides, audio, subtitles, video, duration)
-    make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images)
+    make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
