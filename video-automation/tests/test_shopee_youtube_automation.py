@@ -103,7 +103,9 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         intro = shopee.build_product_keyword_intro(name, keyword)
         title = shopee.build_product_seo_title(name, keyword)
         self.assertIn(keyword, intro.casefold())
-        self.assertIn(name, intro)
+        # Nome curto sem medidas/volume (regra da thumbnail e do título).
+        self.assertIn("Air Fryer Digital", intro)
+        self.assertNotIn("Litros", intro)
         self.assertTrue(title.casefold().endswith(" | " + keyword))
         self.assertLessEqual(len(title), 100)
 
@@ -350,6 +352,19 @@ class ShopeeYouTubeAutomationTests(unittest.TestCase):
         self.assertEqual(modes.count("google_trends"), 4)
         self.assertEqual(modes.count("best_selling"), 3)
         self.assertEqual(modes.count("recent"), 3)
+
+    def test_display_name_drops_volume_lists_but_keeps_color_pairs(self):
+        self.assertEqual(shopee.build_display_product_name("Garrafa Inox Térmica 1L/ 1,5L/ 2L/ 3L"), "Garrafa Inox Térmica")
+        self.assertEqual(shopee.build_display_product_name("Garrafa Inox Térmica 500ML/ 750ML/ 1L"), "Garrafa Inox Térmica")
+        self.assertEqual(shopee.build_display_product_name("Torneira Inox Prata/Preto Com Chuveiro"),
+                         "Torneira Inox Prata/Preto Com Chuveiro")
+
+    def test_category_comes_from_title_not_from_a_wrong_search_bucket(self):
+        self.assertEqual(shopee.infer_product_category("Avião A Jato De Combate De Espuma", "cozinha"), "brinquedos")
+        self.assertEqual(shopee.infer_product_category("Biquíni cortininha fita Plus size", ""), "moda")
+        self.assertEqual(shopee.infer_product_category("Kit 3 Saquinhos Maternidade Viagem", "organização"), "bebês e crianças")
+        self.assertEqual(shopee.infer_product_category("Organizador De Gaveta Colmeia", "cozinha"), "organização")
+        self.assertEqual(shopee.infer_product_category("Produto Genérico Bonito", "cozinha"), "achadinhos shopee")
 
     def test_product_ranking_prefers_sales_rating_and_commission(self):
         weak = {"item_id": "1", "name": "Garrafa Térmica Inox", "sales": 20, "rating": 4.5, "commission_rate": "0.03", "keyword": "cozinha"}

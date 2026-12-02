@@ -194,7 +194,8 @@ def print_diagnostics(videos: list[dict]) -> None:
     for video in sorted(videos, key=lambda v: v.get("snippet", {}).get("publishedAt", ""), reverse=True):
         snippet, stats, status = video.get("snippet", {}), video.get("statistics", {}), video.get("status", {})
         seconds = _seconds(video.get("contentDetails", {}).get("duration", ""))
-        kind = "short" if "#shorts" in snippet.get("title", "").lower() or 0 < seconds <= 60 else "horizontal"
+        # Nossos Shorts levam "#shorts" no título; um vídeo 16:9 curto continua horizontal.
+        kind = "short" if "#shorts" in snippet.get("title", "").lower() else "horizontal"
         views = int(stats.get("viewCount", 0) or 0)
         if status.get("privacyStatus") == "public":
             totals[kind].append(views)
