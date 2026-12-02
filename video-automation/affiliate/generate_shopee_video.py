@@ -128,11 +128,14 @@ def clean_product_name(value: str, shop_name: str = "") -> str:
 def build_display_product_name(value: str, max_chars: int = 42) -> str:
     """Create a short human-readable product label, not a copy of the seller's SEO title."""
     name = unicodedata.normalize("NFKC", str(value or "")).strip()
+    # Medidas e volumes saem do nome curto ("1L/ 1,5L/ 2L", "21,6CM*16,6CM", "500ml").
+    unit = r"(?:metros?|polegadas?|cm|mm|m|ml|l|litros?|kg|g)(?![a-zà-ÿ])"
     name = re.sub(
-        r"(?i)\b\d+(?:[,.]\d+)?\s*(?:metros?|polegadas?|cm|mm|m)"
-        r"(?:\s*[*x×]\s*\d+(?:[,.]\d+)?\s*(?:metros?|polegadas?|cm|mm|m))*",
+        rf"(?i)\b\d+(?:[,.]\d+)?\s*{unit}(?:\s*[*x×/]\s*\d+(?:[,.]\d+)?\s*{unit})*",
         " ", name,
     )
+    # Barras que sobraram sem palavra dos dois lados ("Térmica / /"), mantendo "Prata/Preto".
+    name = re.sub(r"(?<![\w])/|/(?![\w])", " ", name)
     # Opções de quantidade do vendedor no início ("2/5/10 Pcs", "1 Unidade", "Kit 3 Peças")
     # não identificam o produto e roubam o espaço do título/miniatura.
     name = re.sub(
@@ -191,7 +194,8 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
         "tampa", "tampas", "alimento", "alimentos", "cozinha", "pote", "potes",
         "panela", "panelas", "talher", "talheres", "utensilio", "utensilios",
         "descartavel", "descartaveis", "garrafa", "garrafas", "copos", "prato",
-        "pratos", "forma", "forminha", "assadeiras",
+        "pratos", "forma", "forminha", "assadeiras", "omeleteira", "torneira", "airfryer",
+        "liquidificador", "cafeteira", "sanduicheira", "chaleira", "frigideira", "termica",
     }
     if tokens & kitchen_terms:
         return "cozinha"
@@ -205,16 +209,35 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
         "parafusadeira", "parafusadeiras", "furadeira", "furadeiras", "broca", "brocas",
         "serra", "serras", "alicate", "alicates", "chave", "chaves", "martelete",
         "esmerilhadeira", "lixadeira", "solda", "soldador", "ferramenta", "ferramentas",
+        "catraca", "soquete", "soquetes", "trena", "parafuso", "parafusos",
     }
     if tokens & tool_terms:
         return "ferramentas"
     pet_terms = {"cachorro", "cães", "cao", "gato", "gatos", "coleira", "racao", "pet"}
     if tokens & pet_terms:
         return "pet"
-    beauty_terms = {"maquiagem", "batom", "base", "perfume", "creme", "skincare", "serum"}
+    organization_terms = {"organizador", "organizadores", "organizadora", "organizadoras", "gaveta",
+                          "gavetas", "colmeia", "cabide", "cabides", "prateleira", "nicho", "nichos"}
+    if tokens & organization_terms:
+        return "organização"
+    decor_terms = {"almofada", "almofadas", "tapete", "tapetes", "cortina", "cortinas", "quadro",
+                   "quadros", "luminaria", "abajur", "vaso", "vasos", "decoracao", "decorativo", "decorativa"}
+    if tokens & decor_terms:
+        return "casa e decoração"
+    toy_terms = {"brinquedo", "brinquedos", "boneca", "bonecas", "carrinho", "pelucia", "pelucias",
+                 "aviao", "planador", "lego", "quebra", "cabeca", "miniatura", "miniaturas", "craque"}
+    if tokens & toy_terms:
+        return "brinquedos"
+    baby_terms = {"bebe", "bebes", "maternidade", "fralda", "fraldas", "mamadeira", "chupeta", "enxoval"}
+    if tokens & baby_terms:
+        return "bebês e crianças"
+    beauty_terms = {"maquiagem", "batom", "base", "perfume", "creme", "skincare", "serum",
+                    "retinal", "retinol", "hidratante", "shampoo", "condicionador", "protetor", "cilios"}
     if tokens & beauty_terms:
         return "beleza"
-    fashion_terms = {"vestido", "camiseta", "calca", "calça", "sapato", "tenis", "tênis", "bolsa"}
+    fashion_terms = {"vestido", "camiseta", "calca", "calça", "sapato", "tenis", "tênis", "bolsa",
+                     "biquini", "maio", "sunga", "blusa", "saia", "cropped", "camisa", "pijama",
+                     "bota", "sandalia", "chinelo", "jaqueta", "moletom", "conjunto"}
     if tokens & fashion_terms:
         return "moda"
     allowed_categories = {
@@ -224,7 +247,12 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
         "brinquedos", "bebês e crianças", "papelaria", "automotivo", "jardinagem",
         "saúde e cuidados pessoais",
     }
-    return source_keyword if source_keyword.casefold() in allowed_categories else "achadinhos shopee"
+    # Sem evidência no título, a busca por categoria da Shopee nem sempre acerta (ex.: avião de
+    # brinquedo na busca "cozinha"). Só usa a categoria da busca se o título também a menciona.
+    keyword = source_keyword.casefold().strip()
+    if keyword in allowed_categories and words(keyword) & tokens:
+        return source_keyword
+    return "achadinhos shopee"
 
 
 def hashtag(value: str) -> str:
