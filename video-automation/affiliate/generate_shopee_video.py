@@ -555,14 +555,20 @@ SHORT_SUBTITLE_STYLE = (
 
 
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
-                        photos: list[Path], main_title: str, affiliate_url: str, hashtags: str) -> dict:
-    """Gera o Short vertical do mesmo produto (narração própria, ~20-30 s)."""
-    from shorts import (build_short_description, build_short_narration, build_short_title,
-                        make_short_slides)
+                        photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
+                        slot: int = 11) -> dict:
+    """Gera o Short vertical do mesmo produto (narração própria, ~20-30 s).
 
+    Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
+    """
+    from shorts import (build_short_description, build_short_narration, build_short_title,
+                        make_short_slides, slot_has_horizontal)
+
+    has_full_video = slot_has_horizontal(slot)
     short_dir = day / f"{stem}-short"
     short_dir.mkdir(parents=True, exist_ok=True)
-    narration = build_short_narration(build_product_keyword_intro(display_name, keyword), benefit)
+    narration = build_short_narration(build_product_keyword_intro(display_name, keyword), benefit,
+                                      has_full_video=has_full_video)
     audio = short_dir / "short.mp3"
     subtitles = short_dir / "short.srt"
     video = day / f"{stem}-short.mp4"
@@ -576,14 +582,17 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     if duration > 58:
         raise RuntimeError(f"Narração do Short longa demais ({duration:.1f}s).")
     build_srt(narration, duration, subtitles)
-    slides = make_short_slides(display_name, keyword, photos, short_dir, benefit)
+    slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
+                               has_full_video=has_full_video)
     render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE)
     return {
         "video": str(video), "subtitles": str(subtitles),
         "title": build_short_title(main_title, display_name),
-        "description_template": build_short_description(affiliate_url, display_name, keyword, hashtags),
+        "description_template": build_short_description(affiliate_url, display_name, keyword, hashtags,
+                                                        has_full_video=has_full_video),
         "spoken_keyword": keyword, "video_width": 1080, "video_height": 1920,
+        "has_full_video": has_full_video,
     }
 
 
@@ -756,6 +765,7 @@ def main():
     short = build_short_package(
         day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url,
         hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4),
+        slot=slot,
     )
 
     metadata = {

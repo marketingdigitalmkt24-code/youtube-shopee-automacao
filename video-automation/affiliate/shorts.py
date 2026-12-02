@@ -17,6 +17,23 @@ from PIL import Image, ImageDraw
 
 SW, SH = 1080, 1920
 MAIN_VIDEO_PLACEHOLDER = "{MAIN_VIDEO_URL}"
+CHANNEL_ID = "UC3LvNIrhBVC-BLrbQFjNjfA"
+CHANNEL_VIDEOS_URL = f"https://www.youtube.com/channel/{CHANNEL_ID}/videos"
+
+# Agenda diária: 10 Shorts (todos os horários) + 5 vídeos horizontais.
+# Horários com vídeo horizontal: 08:00, 11:00, 14:00, 17:00, 20:00 (+ slot 11 de testes).
+# Nos outros (09:30, 12:30, 15:30, 18:30, 21:30) o Short é o vídeo do horário.
+HORIZONTAL_SLOTS = frozenset({1, 3, 5, 7, 9, 11})
+
+
+def slot_has_horizontal(slot: int) -> bool:
+    import os
+
+    override = os.getenv("SHOPEE_HORIZONTAL_SLOTS", "").strip()
+    if override:
+        allowed = {int(part) for part in re.findall(r"\d+", override)}
+        return int(slot) in allowed or int(slot) == 11
+    return int(slot) in HORIZONTAL_SLOTS
 # Área segura: a interface do Shorts cobre ~ 330 px embaixo e ~ 150 px à direita.
 SAFE_RIGHT = SW - 150
 
@@ -43,7 +60,7 @@ def short_background() -> Image.Image:
 
 
 def make_short_slides(product_name: str, keyword: str, photos: list[Path], output_dir: Path,
-                      benefit: str) -> list[Path]:
+                      benefit: str, has_full_video: bool = True) -> list[Path]:
     """3 cenas: produto, motivo, CTA (link na descrição + vídeo completo)."""
     from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _photo_card, _starburst, _wrap
 
@@ -54,7 +71,8 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
     scenes = [
         ("ACHADINHO DA SHOPEE", product_name.upper(), ANTON, f"Categoria: {category}" if category else ""),
         ("POR QUE VALE OLHAR", benefit, POPPINS, "Fotos oficiais do anúncio"),
-        ("QUER COMPRAR?", "LINK NA DESCRIÇÃO", ANTON, "e no vídeo completo do canal"),
+        ("QUER COMPRAR?", "LINK NA DESCRIÇÃO", ANTON,
+         "e no vídeo completo do canal" if has_full_video else "é o primeiro link da descrição"),
     ]
     slides = []
     for index, (eyebrow, headline, family, subline) in enumerate(scenes):
@@ -103,12 +121,14 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
     return slides
 
 
-def build_short_narration(intro: str, benefit: str) -> str:
+def build_short_narration(intro: str, benefit: str, has_full_video: bool = True) -> str:
+    where = ("na descrição e no vídeo completo do canal" if has_full_video
+             else "na primeira linha da descrição")
     return (
         "Achadinho da Shopee! "
         f"{intro} "
         f"{benefit} "
-        "O link para comprar está na descrição e no vídeo completo do canal. "
+        f"O link para comprar está {where}. "
         "Siga o canal para ver mais achadinhos."
     )
 
@@ -126,16 +146,18 @@ def build_short_title(main_title: str, display_name: str) -> str:
 
 
 def build_short_description(affiliate_url: str, display_name: str, keyword: str,
-                            hashtags: str) -> str:
-    """Link de afiliado na 1ª linha (como no vídeo principal) e o vídeo completo na 2ª."""
+                            hashtags: str, has_full_video: bool = True) -> str:
+    """Link de afiliado na 1ª linha; na 2ª, o vídeo completo (ou o canal, se o horário é só Short)."""
     tags = " ".join(dict.fromkeys([*hashtags.split(), "#shorts"]))
+    second = (f"🎬 Vídeo completo com link clicável: {MAIN_VIDEO_PLACEHOLDER}" if has_full_video
+              else f"🎬 Mais achadinhos com link clicável: {CHANNEL_VIDEOS_URL}")
     return "\n".join([
         f"🛒 Link para comprar (Shopee): {affiliate_url}",
-        f"🎬 Vídeo completo com link clicável: {MAIN_VIDEO_PLACEHOLDER}",
+        second,
         f"{display_name} da Shopee — {keyword}.",
         "",
-        "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima "
-        "ou abra o vídeo completo, onde o link é clicável.",
+        "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
+        + (" ou abra o vídeo completo, onde o link é clicável." if has_full_video else "."),
         "Confira preço, frete e avaliações do vendedor no anúncio oficial antes de comprar.",
         "",
         "TRANSPARÊNCIA: este vídeo contém link de afiliado. Podemos receber uma comissão por "

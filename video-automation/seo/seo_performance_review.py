@@ -12,6 +12,7 @@ Uso: python video-automation/seo/seo_performance_review.py --channel shopee
 from __future__ import annotations
 
 import argparse
+import re
 import json
 import math
 import os
@@ -65,7 +66,7 @@ def fetch_videos(token: str, channel_id: str, limit: int = 200) -> list[dict]:
     videos = []
     for start in range(0, len(ids), 50):
         response = requests.get(f"{API}/videos", params={
-            "part": "snippet,statistics,status", "id": ",".join(ids[start:start + 50])},
+            "part": "snippet,statistics,status,contentDetails", "id": ",".join(ids[start:start + 50])},
             headers=headers, timeout=20)
         response.raise_for_status()
         videos += response.json().get("items", [])
@@ -175,6 +176,38 @@ def report_markdown(data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _seconds(iso_duration: str) -> int:
+    match = re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", str(iso_duration or ""))
+    if not match:
+        return 0
+    hours, minutes, seconds = (int(value or 0) for value in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def print_diagnostics(videos: list[dict]) -> None:
+    """Uma linha por vídeo: privacidade, idade, formato e visualizações (para o log do Actions)."""
+    from collections import Counter
+
+    privacy = Counter(v.get("status", {}).get("privacyStatus", "?") for v in videos)
+    print(f"SEO_DIAG_TOTAL: {len(videos)} vídeos | privacidade={dict(privacy)}")
+    totals: dict[str, list[int]] = {"short": [], "horizontal": []}
+    for video in sorted(videos, key=lambda v: v.get("snippet", {}).get("publishedAt", ""), reverse=True):
+        snippet, stats, status = video.get("snippet", {}), video.get("statistics", {}), video.get("status", {})
+        seconds = _seconds(video.get("contentDetails", {}).get("duration", ""))
+        kind = "short" if "#shorts" in snippet.get("title", "").lower() or 0 < seconds <= 60 else "horizontal"
+        views = int(stats.get("viewCount", 0) or 0)
+        if status.get("privacyStatus") == "public":
+            totals[kind].append(views)
+        print(
+            f"SEO_DIAG_VIDEO: {snippet.get('publishedAt', '?')} | {status.get('privacyStatus', '?')} | "
+            f"upload={status.get('uploadStatus', '?')} | {kind} {seconds}s | views={views} | "
+            f"{video.get('id')} | {snippet.get('title', '')[:70]}"
+        )
+    for kind, values in totals.items():
+        if values:
+            print(f"SEO_DIAG_{kind.upper()}: {len(values)} públicos | média={sum(values) / len(values):.1f} | máx={max(values)}")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", required=True)
@@ -182,7 +215,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     config = json.loads(args.config.read_text(encoding="utf-8"))
     token = access_token(config["refresh_token_env"])
-    data = summarize(fetch_videos(token, config["channel_id"]), args.channel)
+    videos = fetch_videos(token, config["channel_id"])
+    print_diagnostics(videos)
+    data = summarize(videos, args.channel)
     out = ROOT / "seo"
     out.mkdir(exist_ok=True)
     (out / f"learnings-{args.channel}.json").write_text(
