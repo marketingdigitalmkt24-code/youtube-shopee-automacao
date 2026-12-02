@@ -61,9 +61,16 @@ class ShortBuildersTests(unittest.TestCase):
         self.assertIn(AFFILIATE, lines[0])
         self.assertIn(shorts.CHANNEL_VIDEOS_URL, lines[1])
         self.assertNotIn(shorts.MAIN_VIDEO_PLACEHOLDER, description)
-        narration = shorts.build_short_narration("Na categoria cozinha, conheça: Garrafa.", "Praticidade.", has_full_video=False)
+        narration = shorts.build_short_narration("Garrafa", "cozinha", "Praticidade.", has_full_video=False)
         self.assertNotIn("vídeo completo", narration)
         self.assertIn("primeira linha da descrição", narration)
+        # Palavra-chave falada (validada no upload) e gancho logo na 1ª frase.
+        self.assertTrue(narration.startswith("Olha esse achadinho da Shopee em cozinha: Garrafa!"))
+
+    def test_shorts_cut_every_couple_of_seconds(self):
+        self.assertEqual(shorts.shot_count(15.0), 9)
+        self.assertEqual(shorts.shot_count(5.0), 6)
+        self.assertEqual(shorts.shot_count(60.0), 16)
 
     def test_title_keeps_product_and_adds_shorts_tag(self):
         title = shorts.build_short_title("Achadinho da Shopee: Garrafa Térmica Inox | cozinha", "Garrafa Térmica Inox")
@@ -78,10 +85,15 @@ class ShortBuildersTests(unittest.TestCase):
             out = Path(folder)
             photo = out / "p.jpg"
             Image.new("RGB", (800, 800), (40, 120, 200)).save(photo)
-            slides = shorts.make_short_slides("Garrafa Térmica Inox", "cozinha", [photo], out, "Praticidade na cozinha.")
-            self.assertEqual(len(slides), 3)
+            Image.new("RGB", (800, 800), (200, 90, 40)).save(out / "p2.jpg")
+            slides = shorts.make_short_slides("Garrafa Térmica Inox", "cozinha", [photo, out / "p2.jpg"], out,
+                                              "Praticidade na cozinha.", shots=7)
+            self.assertEqual(len(slides), 7)
             with Image.open(slides[0]) as image:
                 self.assertEqual(image.size, (1080, 1920))
+                # Tela cheia: a foto do produto ocupa o centro do quadro (sem fundo laranja liso).
+                pixel = image.getpixel((540, 960))[:3]
+                self.assertTrue(all(abs(a - b) <= 6 for a, b in zip(pixel, (40, 120, 200))), pixel)
             audio = out / "a.wav"
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
                             "sine=frequency=300:sample_rate=44100:duration=10", str(audio)], check=True)
@@ -89,7 +101,7 @@ class ShortBuildersTests(unittest.TestCase):
             shopee.build_srt("Achadinho da Shopee! Na categoria cozinha, conheça. Link na descrição.", 10.0, srt)
             video = out / "short.mp4"
             shopee.render_story_video(slides, audio, srt, video, 10.0, size=(1080, 1920),
-                                      subtitle_style=shopee.SHORT_SUBTITLE_STYLE)
+                                      subtitle_style=shopee.SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
             probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
                                     "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", str(video)],
                                    capture_output=True, text=True, check=True)
