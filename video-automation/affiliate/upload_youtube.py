@@ -144,16 +144,18 @@ def validate_short(metadata: dict) -> tuple[dict, float]:
         raise RuntimeError("Título do Short inválido (precisa de #shorts e até 100 caracteres).")
     if not affiliate_url.startswith("https://") or affiliate_url not in description.splitlines()[0]:
         raise RuntimeError("Link de afiliado ausente da 1ª linha da descrição do Short.")
-    if "{MAIN_VIDEO_URL}" not in description:
+    if short.get("has_full_video", True) and "{MAIN_VIDEO_URL}" not in description:
         raise RuntimeError("Descrição do Short sem o link do vídeo completo.")
     return short, duration
 
 
 def upload_short(args, sidecar: Path, metadata: dict) -> int:
     """Publica o Short do mesmo produto, apontando para o vídeo principal do horário."""
-    from shorts import fill_main_video_url
+    from shorts import fill_main_video_url, slot_has_horizontal
 
     short, duration = validate_short(metadata)
+    # Horário só de Short: o Short É o vídeo do horário (ocupa o marcador do horário).
+    standalone = not slot_has_horizontal(args.slot)
     print(f"SHORT_READY: {Path(short['video']).name} | {short['title']} | duration={duration:.1f}s", flush=True)
     privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
     if privacy_status not in {"private", "public"}:
@@ -161,27 +163,35 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
     if privacy_status == "public" and os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "").lower() != "public":
         raise RuntimeError("Publicação pública não foi autorizada pela configuração deste workflow.")
     if args.dry_run:
-        fill_main_video_url(short["description_template"], "DRYRUNvideo")
+        if not standalone:
+            fill_main_video_url(short["description_template"], "DRYRUNvideo")
+        print(f"SHORT_MODE: {'só Short (ocupa o horário)' if standalone else 'Short + vídeo horizontal'}")
         print("SHORT_DRY_RUN_OK: Short vertical, título e descrição validados; nenhum upload executado.")
         return 0
 
     content_id = str(metadata.get("content_id", "")).strip()
     main_marker = production_marker_name(args.date, args.slot, "product", content_id)
-    marker_name = ("test-" if privacy_status != "public" else "") + "short-" + main_marker
+    prefix = "test-" if privacy_status != "public" else ""
+    marker_name = prefix + (main_marker if standalone else "short-" + main_marker)
     if release_marker_exists(args.channel, args.date, marker_name):
         print(f"YOUTUBE_SHORT_SKIP_DUPLICATE: {marker_name}", flush=True)
         return 0
     if privacy_status == "public":
-        occupied = slot_production_markers(args.channel, args.date, args.slot, kind="short")
+        # Regra 1: um vídeo por data+horário. No horário só de Short, o Short é esse vídeo.
+        occupied = slot_production_markers(args.channel, args.date, args.slot, kind="" if standalone else "short")
         if occupied:
             print(f"YOUTUBE_SHORT_SKIP_SLOT_ALREADY_PUBLISHED: {occupied[0]}", flush=True)
             return 0
-    main_video_id = str(metadata.get("youtube_video_id") or "").strip() or slot_marker_video_id(
-        args.channel, args.date, args.slot, test=privacy_status != "public"
-    )
-    if not main_video_id:
-        raise RuntimeError("Vídeo principal do horário não encontrado; o Short precisa apontar para ele.")
-    description = fill_main_video_url(short["description_template"], main_video_id)
+    main_video_id = ""
+    if standalone:
+        description = short["description_template"]
+    else:
+        main_video_id = str(metadata.get("youtube_video_id") or "").strip() or slot_marker_video_id(
+            args.channel, args.date, args.slot, test=privacy_status != "public"
+        )
+        if not main_video_id:
+            raise RuntimeError("Vídeo principal do horário não encontrado; o Short precisa apontar para ele.")
+        description = fill_main_video_url(short["description_template"], main_video_id)
 
     youtube = youtube_client(args.channel)
     channel_id = expected_channel_id(youtube, args.channel)
@@ -206,7 +216,7 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
         raise RuntimeError("O YouTube não retornou o ID do Short enviado.")
     marker = {
         "channel": args.channel, "channel_id": channel_id, "video_id": video_id,
-        "format": "short", "main_video_id": main_video_id, "date": args.date, "slot": args.slot,
+        "format": "short", "main_video_id": main_video_id or None, "standalone": standalone, "date": args.date, "slot": args.slot,
         "content_id": content_id, "title": short["title"], "privacy_status": privacy_status,
         "marker_name": marker_name, "url": f"https://www.youtube.com/shorts/{video_id}",
         "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -222,8 +232,9 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
                 raise
             time.sleep(5 * (attempt + 1))
     verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
-    print(f"YOUTUBE_SHORT_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/shorts/{video_id} "
-          f"| vídeo completo: https://youtu.be/{main_video_id}", flush=True)
+    linked = f"vídeo completo: https://youtu.be/{main_video_id}" if main_video_id else "horário só de Short"
+    print(f"YOUTUBE_SHORT_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/shorts/{video_id} | {linked}",
+          flush=True)
     return 0
 
 
@@ -361,6 +372,12 @@ def main():
 
     if args.dry_run:
         print("DRY_RUN_OK: vídeo, SEO, thumbnail e legendas validados; nenhum upload executado.")
+        return 0
+    from shorts import slot_has_horizontal
+
+    if not slot_has_horizontal(args.slot):
+        # Agenda: 5 vídeos horizontais + 10 Shorts por dia. Este horário publica só o Short.
+        print(f"YOUTUBE_HORIZONTAL_SKIPPED: horário {args.slot} é só de Short.", flush=True)
         return 0
     if release_marker_exists(args.channel, args.date, marker_name):
         print(f"YOUTUBE_SKIP_DUPLICATE: {marker_name}", flush=True)

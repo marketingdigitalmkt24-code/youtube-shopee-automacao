@@ -49,6 +49,22 @@ class ShortBuildersTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             shorts.fill_main_video_url(description, "")
 
+    def test_daily_schedule_is_five_horizontal_and_ten_shorts(self):
+        with patch.dict(os.environ, {"SHOPEE_HORIZONTAL_SLOTS": ""}):
+            horizontal = [slot for slot in range(1, 11) if shorts.slot_has_horizontal(slot)]
+        self.assertEqual(horizontal, [1, 3, 5, 7, 9])
+        self.assertTrue(shorts.slot_has_horizontal(11))  # slot de testes cobre os dois formatos
+
+    def test_short_only_slot_points_to_channel_not_to_missing_full_video(self):
+        description = shorts.build_short_description(AFFILIATE, "Garrafa", "cozinha", "#Shopee", has_full_video=False)
+        lines = description.splitlines()
+        self.assertIn(AFFILIATE, lines[0])
+        self.assertIn(shorts.CHANNEL_VIDEOS_URL, lines[1])
+        self.assertNotIn(shorts.MAIN_VIDEO_PLACEHOLDER, description)
+        narration = shorts.build_short_narration("Na categoria cozinha, conheça: Garrafa.", "Praticidade.", has_full_video=False)
+        self.assertNotIn("vídeo completo", narration)
+        self.assertIn("primeira linha da descrição", narration)
+
     def test_title_keeps_product_and_adds_shorts_tag(self):
         title = shorts.build_short_title("Achadinho da Shopee: Garrafa Térmica Inox | cozinha", "Garrafa Térmica Inox")
         self.assertTrue(title.endswith(" #shorts"))
@@ -108,14 +124,16 @@ class ShortUploadTests(unittest.TestCase):
         os.chdir(self.cwd)
         self.tmp.cleanup()
 
-    def run_short(self, privacy, occupied=(), main_id_in_sidecar="MAINVID1234", ledger_main_id=""):
+    def run_short(self, privacy, occupied=(), main_id_in_sidecar="MAINVID1234", ledger_main_id="", slot="3"):
         if main_id_in_sidecar:
             self.metadata["youtube_video_id"] = main_id_in_sidecar
         (self.out / "v.json").write_text(json.dumps(self.metadata), encoding="utf-8")
         youtube = MagicMock()
         youtube.videos.return_value.insert.return_value.execute.return_value = {"id": "SHORTID1"}
         recorded, lookups = [], []
-        argv = ["upload_youtube.py", "--channel", "shopee", "--date", "2026-12-01", "--slot", "3",
+        self.metadata["slot"] = int(slot)
+        (self.out / "v.json").write_text(json.dumps(self.metadata), encoding="utf-8")
+        argv = ["upload_youtube.py", "--channel", "shopee", "--date", "2026-12-01", "--slot", slot,
                 "--short", "--privacy-status", privacy]
         with patch.object(sys, "argv", argv), \
                 patch.dict(os.environ, {"YOUTUBE_UPLOAD_PRIVACY_STATUS": privacy}), \
@@ -146,6 +164,28 @@ class ShortUploadTests(unittest.TestCase):
         self.assertEqual(payload["main_video_id"], "MAINVID1234")
         self.assertEqual(markers.call_args.kwargs.get("kind"), "short")
 
+    def test_short_only_slot_occupies_the_slot_marker(self):
+        self.metadata["short"]["description_template"] = shorts.build_short_description(
+            AFFILIATE, "Garrafa", "cozinha", "#Shopee", has_full_video=False)
+        self.metadata["short"]["has_full_video"] = False
+        code, recorded, youtube, markers, lookups = self.run_short("public", main_id_in_sidecar="", slot="2")
+        self.assertEqual(code, 0)
+        name, payload = recorded[0][2], recorded[0][3]
+        # Regra 1: no horário só de Short, o Short é o vídeo do horário.
+        self.assertEqual(name, "2026-12-01-slot-02-product-999.json")
+        self.assertTrue(payload["standalone"])
+        self.assertEqual(markers.call_args.kwargs.get("kind"), "")
+        self.assertEqual(lookups, [])
+        description = youtube.videos.return_value.insert.call_args.kwargs["body"]["snippet"]["description"]
+        self.assertIn(shorts.CHANNEL_VIDEOS_URL, description.splitlines()[1])
+
+    def test_short_only_slot_respects_existing_video_in_slot(self):
+        code, recorded, youtube, _, _ = self.run_short(
+            "public", occupied=["2026-12-01-slot-02-product-111.json"], main_id_in_sidecar="", slot="2")
+        self.assertEqual(code, 0)
+        self.assertEqual(recorded, [])
+        youtube.videos.return_value.insert.assert_not_called()
+
     def test_one_short_per_slot(self):
         code, recorded, youtube, _, _ = self.run_short("public", occupied=["short-2026-12-01-slot-03-product-111.json"])
         self.assertEqual(code, 0)
@@ -162,6 +202,31 @@ class ShortUploadTests(unittest.TestCase):
     def test_short_is_not_uploaded_without_main_video(self):
         with self.assertRaisesRegex(RuntimeError, "Vídeo principal"):
             self.run_short("public", main_id_in_sidecar="", ledger_main_id="")
+
+
+class HorizontalScheduleTests(unittest.TestCase):
+    def test_horizontal_upload_is_skipped_in_short_only_slots(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cwd = os.getcwd()
+            os.chdir(folder)
+            try:
+                out = Path("video-automation/output/affiliate/shopee/2026-12-01")
+                out.mkdir(parents=True)
+                metadata = short_metadata(out)
+                metadata["slot"] = 4
+                (out / "v.json").write_text(json.dumps(metadata), encoding="utf-8")
+                argv = ["upload_youtube.py", "--channel", "shopee", "--date", "2026-12-01", "--slot", "4",
+                        "--privacy-status", "public"]
+                with patch.object(sys, "argv", argv), \
+                        patch.dict(os.environ, {"YOUTUBE_UPLOAD_PRIVACY_STATUS": "public"}), \
+                        patch.object(upload_youtube, "validate_video", return_value=30.0), \
+                        patch.object(upload_youtube, "youtube_client") as client, \
+                        patch.object(upload_youtube, "upload_release_marker") as marker:
+                    self.assertEqual(upload_youtube.main(), 0)
+                client.assert_not_called()
+                marker.assert_not_called()
+            finally:
+                os.chdir(cwd)
 
 
 if __name__ == "__main__":

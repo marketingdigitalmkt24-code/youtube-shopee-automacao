@@ -8,6 +8,8 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 - YouTube: "Achadinhos Shopee" (`UC3LvNIrhBVC-BLrbQFjNjfA`). Vídeos de produtos da Shopee com link de afiliado.
 - Objetivo: busca → clique no **link de afiliado na 1ª linha da descrição** → compra.
 - Horários (Brasília): 08:00 09:30 11:00 12:30 14:00 15:30 17:00 18:30 20:00 21:30 — slots 1–10. **Slot 11 = testes.**
+- Agenda diária: **10 Shorts + 5 vídeos horizontais**. Horizontal + Short em 08:00, 11:00, 14:00, 17:00, 20:00
+  (slots 1,3,5,7,9; `HORIZONTAL_SLOTS` em `shorts.py`); nos outros horários só o Short, que ocupa o marcador do horário.
 
 ## Pipeline (o que já funciona)
 | Etapa | Arquivo |
@@ -16,7 +18,7 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 | Vídeo, narração e SEO | `generate_shopee_video.py` (4 cenas laranja com 1 foto oficial grande por cena, zoom lento e transições; galeria só da lista `images` do próprio anúncio; nome limpo `build_display_product_name`) |
 | Pesquisa de busca (YouTube Agent Skill) | `youtube_agent_research.py` (mesmo arquivo dos 3 canais; perfil Shopee em `CHANNEL_PROFILES`) |
 | Thumbnail | `thumbnails.py` → `make_shopee_thumbnail()` |
-| Shorts (mesmo produto, vertical 1080x1920) | `shorts.py` + `build_short_package()`; upload `upload_youtube.py --short` logo após o vídeo principal. Descrição: link de afiliado na 1ª linha, vídeo completo (link clicável) na 2ª. Marcador próprio `short-AAAA-MM-DD-slot-NN-…` (1 Short por horário, não ocupa o horário do vídeo principal). "Vídeo relacionado" não existe na API → não configurado |
+| Shorts (mesmo produto, vertical 1080x1920) | `shorts.py` + `build_short_package()`; upload `upload_youtube.py --short` logo após o vídeo principal. Descrição: link de afiliado na 1ª linha, vídeo completo (link clicável) na 2ª. Marcador próprio `short-AAAA-MM-DD-slot-NN-…` nos horários com horizontal; nos horários só de Short o Short usa o marcador do horário (`AAAA-MM-DD-slot-NN-…`) e a 2ª linha da descrição aponta para a lista de vídeos do canal. "Vídeo relacionado" não existe na API → não configurado |
 | Upload | `upload_youtube.py` (idempotência por horário: `YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED`) |
 | Agenda | `.github/workflows/youtube-shopee.yml` (crons por horário, aceita até 60 min de atraso) |
 | Monitor | `shopee-publication-watchdog.yml` + `video-automation/monitor/channel.json` (recupera até 240 min, máx. 3 tentativas) |
