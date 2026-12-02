@@ -484,7 +484,8 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, output_
 
 
 def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float,
-                       size: tuple[int, int] = (1920, 1080), subtitle_style: str = ""):
+                       size: tuple[int, int] = (1920, 1080), subtitle_style: str = "",
+                       fade: float = 0.45, zoom_amount: float = 0.07):
     """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas.
 
     size=(1080, 1920) gera o Short vertical; subtitle_style substitui o estilo padrão.
@@ -492,15 +493,16 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
     import subprocess
 
     count = max(1, len(slides))
-    fade = 0.45 if count > 1 else 0.0
+    fade = fade if count > 1 else 0.0
     # Cada cena dura o mesmo; as transições se sobrepõem, então somamos o tempo delas.
-    segment = max(2.5, (duration + fade * (count - 1)) / count)
+    segment = max(1.0 if fade == 0 else 2.5, (duration + fade * (count - 1)) / count)
     frames = int(round(segment * 30))
     inputs, filters = [], []
     for index, slide in enumerate(slides):
         inputs.extend(["-loop", "1", "-framerate", "30", "-t", f"{segment:.3f}", "-i", str(slide)])
         zoom_in = index % 2 == 0
-        zoom = f"1.0+0.07*on/{frames}" if zoom_in else f"1.07-0.07*on/{frames}"
+        zoom = (f"1.0+{zoom_amount}*on/{frames}" if zoom_in
+                else f"{1 + zoom_amount:.3f}-{zoom_amount}*on/{frames}")
         filters.append(
             f"[{index}:v]scale={int(size[0] * 1.2)}:{int(size[1] * 1.2)},"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={size[0]}x{size[1]}:fps=30,"
@@ -508,7 +510,11 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         )
     last = "v0"
     transitions = ["fade", "slideleft", "fade", "slideleft"]
-    for index in range(1, count):
+    if fade == 0 and count > 1:
+        # Cortes secos (ritmo de Shorts): concatena os planos em sequência.
+        filters.append("".join(f"[v{index}]" for index in range(count)) + f"concat=n={count}:v=1:a=0[cut]")
+        last = "cut"
+    for index in range(1, count if fade > 0 else 1):
         offset = index * (segment - fade)
         label = f"x{index}"
         filters.append(
@@ -533,8 +539,8 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         raise RuntimeError("O vídeo de apresentação está ausente ou abaixo do tamanho mínimo.")
 
 
-async def make_audio(text: str, path: Path):
-    await edge_tts.Communicate(text, VOICE, rate="+3%").save(str(path))
+async def make_audio(text: str, path: Path, rate: str = "+3%"):
+    await edge_tts.Communicate(text, VOICE, rate=rate).save(str(path))
 
 
 def build_product_keyword_intro(name: str, keyword: str) -> str:
@@ -574,11 +580,11 @@ def build_product_search_title(display_name: str, keyword: str, hook: str = "") 
 
 
 SHORT_SUBTITLE_STYLE = (
-    # PlayRes padrão do SRT é 384x288: Alignment=8 + MarginV=128 põe a legenda entre o título
-    # e a foto (y ~ 850 px), longe da interface do Shorts embaixo. Em BorderStyle=3 a cor da
-    # caixa vem de OutlineColour.
-    "FontName=DejaVu Sans,FontSize=10,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
-    "BorderStyle=3,Outline=2,Shadow=0,Alignment=8,MarginV=128,MarginL=20,MarginR=20,WrapStyle=0"
+    # PlayRes padrão do SRT é 384x288: Alignment=2 + MarginV=58 põe a legenda na parte de baixo
+    # da foto (~ y 1380-1530 px), acima da interface do Shorts e abaixo do CTA. Em BorderStyle=3
+    # a cor da caixa vem de OutlineColour.
+    "FontName=DejaVu Sans,FontSize=11,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
+    "BorderStyle=3,Outline=2,Shadow=0,Alignment=2,MarginV=58,MarginL=24,MarginR=24,WrapStyle=0"
 )
 
 
@@ -590,17 +596,16 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
     """
     from shorts import (build_short_description, build_short_narration, build_short_title,
-                        make_short_slides, slot_has_horizontal)
+                        make_short_slides, shot_count, slot_has_horizontal)
 
     has_full_video = slot_has_horizontal(slot)
     short_dir = day / f"{stem}-short"
     short_dir.mkdir(parents=True, exist_ok=True)
-    narration = build_short_narration(build_product_keyword_intro(display_name, keyword), benefit,
-                                      has_full_video=has_full_video)
+    narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video)
     audio = short_dir / "short.mp3"
     subtitles = short_dir / "short.srt"
     video = day / f"{stem}-short.mp4"
-    asyncio.run(make_audio(narration, audio))
+    asyncio.run(make_audio(narration, audio, rate="+12%"))  # ritmo de Shorts
     probe = __import__("subprocess").run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
@@ -611,9 +616,9 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
         raise RuntimeError(f"Narração do Short longa demais ({duration:.1f}s).")
     build_srt(narration, duration, subtitles)
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
-                               has_full_video=has_full_video)
+                               has_full_video=has_full_video, shots=shot_count(duration))
     render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
-                       subtitle_style=SHORT_SUBTITLE_STYLE)
+                       subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
     return {
         "video": str(video), "subtitles": str(subtitles),
         "title": build_short_title(main_title, display_name),

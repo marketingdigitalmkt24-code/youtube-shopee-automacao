@@ -38,98 +38,122 @@ def slot_has_horizontal(slot: int) -> bool:
 SAFE_RIGHT = SW - 150
 
 
-def _vertical_background() -> Image.Image:
-    from thumbnails import _background
-
-    base = _background()  # 1280x720
-    scale = SH / base.height
-    wide = base.resize((int(base.width * scale), SH), Image.Resampling.LANCZOS)
-    left = max(0, int(wide.width * 0.62) - SW // 2)  # centro dos raios fica na tela
-    left = min(left, wide.width - SW)
-    return wide.crop((left, 0, left + SW, SH))
+SHOT_SECONDS = 1.7  # um corte a cada ~1,7 s
 
 
-_BACKGROUND: Image.Image | None = None
+def shot_count(duration: float) -> int:
+    """Quantos cortes cabem na narração (mín. 6, máx. 16)."""
+    import math
+
+    return max(6, min(16, math.ceil(duration / SHOT_SECONDS)))
 
 
-def short_background() -> Image.Image:
-    global _BACKGROUND
-    if _BACKGROUND is None:
-        _BACKGROUND = _vertical_background()
-    return _BACKGROUND.copy()
+def _cover(photo: Image.Image, size: tuple[int, int]) -> Image.Image:
+    from PIL import ImageOps
+
+    return ImageOps.fit(photo, size, Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+
+
+def _native_frame(photo_path: Path, framing: int) -> Image.Image:
+    """Quadro 9:16 "nativo": a foto oficial ocupa a tela; o fundo é a mesma foto desfocada.
+
+    framing alterna o enquadramento a cada corte: 0 = produto inteiro, 1 = mais perto (centro),
+    2 = detalhe de cima, 3 = detalhe de baixo. Só a foto do anúncio é usada.
+    """
+    from PIL import ImageEnhance, ImageFilter, ImageOps
+
+    with Image.open(photo_path) as source:
+        photo = ImageOps.exif_transpose(source).convert("RGB")
+    background = _cover(photo, (SW // 4, SH // 4)).filter(ImageFilter.GaussianBlur(6))
+    background = ImageEnhance.Brightness(background.resize((SW, SH), Image.Resampling.BICUBIC)).enhance(0.55)
+    width, height = photo.size
+    if framing == 0:
+        crop = photo
+    else:
+        scale = 0.72 if framing == 1 else 0.62
+        cw, ch = int(width * scale), int(height * scale)
+        cx = (width - cw) // 2
+        cy = {1: (height - ch) // 2, 2: int(height * 0.08), 3: height - ch - int(height * 0.08)}[framing]
+        crop = photo.crop((cx, max(0, cy), cx + cw, max(0, cy) + ch))
+    hero = ImageOps.contain(crop, (SW, 1240), Image.Resampling.LANCZOS)
+    background.paste(hero, ((SW - hero.width) // 2, 330 + (1240 - hero.height) // 2))
+    return background
 
 
 def make_short_slides(product_name: str, keyword: str, photos: list[Path], output_dir: Path,
-                      benefit: str, has_full_video: bool = True) -> list[Path]:
-    """3 cenas: produto, motivo, CTA (link na descrição + vídeo completo)."""
-    from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _photo_card, _starburst, _wrap
+                      benefit: str, has_full_video: bool = True, shots: int = 8) -> list[Path]:
+    """Cortes rápidos em tela cheia: abre com o nome do produto e fecha com o CTA do link."""
+    from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _starburst, _wrap
 
     photos = [Path(p) for p in photos if Path(p).is_file()]
     if not photos:
         raise RuntimeError("Short sem foto oficial do produto.")
+    shots = max(4, int(shots))
     category = str(keyword or "").strip()
-    scenes = [
-        ("ACHADINHO DA SHOPEE", product_name.upper(), ANTON, f"Categoria: {category}" if category else ""),
-        ("POR QUE VALE OLHAR", benefit, POPPINS, "Fotos oficiais do anúncio"),
-        ("QUER COMPRAR?", "LINK NA DESCRIÇÃO", ANTON,
-         "e no vídeo completo do canal" if has_full_video else "é o primeiro link da descrição"),
-    ]
     slides = []
-    for index, (eyebrow, headline, family, subline) in enumerate(scenes):
-        canvas = short_background()
+    for index in range(shots):
+        last = index >= shots - 2
+        photo = photos[0] if index in (0, shots - 1) else photos[index % len(photos)]
+        framing = 0 if index in (0, shots - 1) else (index % 4)
+        canvas = _native_frame(photo, framing)
         draw = ImageDraw.Draw(canvas)
-        _starburst(draw, 175, 300, 120, 94, 16, YELLOW, INK)
-        sticker = _font(POPPINS, 32)
+
+        # Selo do canal, pequeno, em todos os cortes (marca sem tapar o produto).
+        _starburst(draw, 120, 210, 92, 72, 16, YELLOW, INK)
+        sticker = _font(POPPINS, 24)
         for line_index, word in enumerate(("ACHADINHO", "SHOPEE!")):
             width = draw.textbbox((0, 0), word, font=sticker)[2]
-            draw.text((175 - width / 2, 260 + line_index * 40), word, font=sticker, fill=INK)
-        eyebrow_font = _font(POPPINS, 34)
-        eyebrow_width = draw.textbbox((0, 0), eyebrow, font=eyebrow_font)[2]
-        draw.rounded_rectangle((330, 268, 330 + eyebrow_width + 56, 332), radius=32, fill=WHITE)
-        draw.text((358, 275), eyebrow, font=eyebrow_font, fill=ORANGE)
+            draw.text((120 - width / 2, 180 + line_index * 30), word, font=sticker, fill=INK)
 
-        is_poster = family == ANTON
-        size = 120 if is_poster else 64
-        while size > 40:
-            font = _font(family, size)
-            lines = _wrap(draw, headline, font, SAFE_RIGHT - 70)
-            if len(lines) <= 3 and len(lines) * size * 1.12 <= 300:
-                break
-            size -= 4
-        font = _font(family, size)
-        lines = _wrap(draw, headline, font, SAFE_RIGHT - 70)[:3]
-        y = 410 + max(0, (300 - int(len(lines) * size * 1.12)) // 2)
-        for line_index, line in enumerate(lines):
-            color = YELLOW if (is_poster and line_index == len(lines) - 1) else WHITE
-            draw.text((74, y + 5), line, font=font, fill=(90, 20, 0), stroke_width=6, stroke_fill=(90, 20, 0))
-            draw.text((70, y), line, font=font, fill=color, stroke_width=6, stroke_fill=INK)
-            y += int(size * 1.12)
-        if subline:
-            sub_font = _font(POPPINS, 34)
-            sub_width = draw.textbbox((0, 0), subline, font=sub_font)[2]
-            draw.rounded_rectangle((70, 742, 70 + sub_width + 56, 806), radius=32, fill=INK, outline=WHITE, width=4)
-            draw.text((98, 749), subline, font=sub_font, fill=YELLOW)
+        if index == 0 or last:
+            headline = product_name.upper() if index == 0 else "LINK NA DESCRIÇÃO"
+            size = 112
+            while size > 56:
+                font = _font(ANTON, size)
+                lines = _wrap(draw, headline, font, SAFE_RIGHT - 230)
+                if len(lines) <= 2:
+                    break
+                size -= 6
+            font = _font(ANTON, size)
+            lines = _wrap(draw, headline, font, SAFE_RIGHT - 230)[:2]
+            y = 140
+            for line_index, line in enumerate(lines):
+                color = YELLOW if line_index == len(lines) - 1 else WHITE
+                draw.text((244, y + 4), line, font=font, fill=(60, 15, 0), stroke_width=7, stroke_fill=(60, 15, 0))
+                draw.text((240, y), line, font=font, fill=color, stroke_width=7, stroke_fill=INK)
+                y += int(size * 1.08)
+        elif category:
+            pill_font = _font(POPPINS, 34)
+            label = category.upper()[:28]
+            width = draw.textbbox((0, 0), label, font=pill_font)[2]
+            draw.rounded_rectangle((240, 182, 240 + width + 56, 246), radius=32, fill=WHITE)
+            draw.text((268, 189), label, font=pill_font, fill=ORANGE)
 
-        photo = photos[index % len(photos)] if index < 2 else photos[0]
-        # Foto abaixo da faixa da legenda (~ 850-960 px) e acima da interface do Shorts.
-        card = _photo_card(photo, (640, 560), 44, border=16)
-        card = card.rotate(-2 if index % 2 else 2, resample=Image.Resampling.BICUBIC, expand=True)
-        canvas.paste(card, ((SW - card.width) // 2 - 40, 985), card)
-        slide = output_dir / f"short-slide-{index + 1}.jpg"
-        canvas.save(slide, "JPEG", quality=93, optimize=True)
+        if last:
+            cta = "é o primeiro link da descrição" if not has_full_video or index == shots - 1 else "e no vídeo completo do canal"
+            cta_font = _font(POPPINS, 38)
+            width = draw.textbbox((0, 0), cta, font=cta_font)[2]
+            left = (SW - width - 110) // 2
+            draw.rounded_rectangle((left, 1600 - 330, left + width + 110, 1600 - 250), radius=40, fill=ORANGE, outline=WHITE, width=4)
+            draw.text((left + 32, 1600 - 322), cta, font=cta_font, fill=WHITE)
+            arrow = left + width + 52
+            draw.polygon([(arrow, 1600 - 307), (arrow + 36, 1600 - 307), (arrow + 18, 1600 - 275)], fill=YELLOW)
+
+        slide = output_dir / f"short-slide-{index + 1:02d}.jpg"
+        canvas.save(slide, "JPEG", quality=92, optimize=True)
         slides.append(slide)
     return slides
 
 
-def build_short_narration(intro: str, benefit: str, has_full_video: bool = True) -> str:
-    where = ("na descrição e no vídeo completo do canal" if has_full_video
+def build_short_narration(display_name: str, keyword: str, benefit: str, has_full_video: bool = True) -> str:
+    """Roteiro curto e direto (Shorts): gancho, produto, motivo, CTA."""
+    where = ("na primeira linha da descrição e no vídeo completo do canal" if has_full_video
              else "na primeira linha da descrição")
     return (
-        "Achadinho da Shopee! "
-        f"{intro} "
+        f"Olha esse achadinho da Shopee em {keyword}: {display_name}! "
         f"{benefit} "
-        f"O link para comprar está {where}. "
-        "Siga o canal para ver mais achadinhos."
+        f"O link pra comprar está {where}. "
+        "Segue o canal pra mais achadinhos!"
     )
 
 
