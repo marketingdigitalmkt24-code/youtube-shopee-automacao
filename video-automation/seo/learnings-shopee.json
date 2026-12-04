@@ -1,13 +1,209 @@
 {
   "channel": "shopee",
-  "generated_at": "2026-12-02T07:52:54+00:00",
-  "videos_analyzed": 0,
-  "boost_terms": {},
-  "weak_terms": {},
-  "hook_scores": {},
-  "top_videos": [],
-  "low_videos": [],
+  "generated_at": "2026-12-04T07:53:04+00:00",
+  "videos_analyzed": 37,
+  "boost_terms": {
+    "online": 1.5,
+    "compras": 1.5,
+    "comprar": 0.959,
+    "antes": 0.959,
+    "veja": 0.959,
+    "shorts": 0.788,
+    "gaveta": 0.75,
+    "casas": 0.75,
+    "organizacao": 0.75,
+    "roupas": 0.75,
+    "itens": 0.75,
+    "produtos": 0.648,
+    "pena": 0.201,
+    "vale": 0.201,
+    "achadinhos": 0.185
+  },
+  "weak_terms": {
+    "kit": -1.0,
+    "casa": -1.0,
+    "roupa": -1.0,
+    "quarto": -1.0,
+    "beleza": -1.0,
+    "cozinha": -1.0,
+    "banheiro": -1.0,
+    "2026": -1.0,
+    "bolsa": -1.0,
+    "achadinho": -0.997,
+    "ferramentas": -0.833,
+    "completo": -0.667,
+    "maleta": -0.667,
+    "croche": -0.667,
+    "personalizada": -0.667,
+    "nao": -0.5,
+    "profissional": -0.5,
+    "fio": -0.5,
+    "inox": -0.404
+  },
+  "hook_scores": {
+    "vale a pena?": {
+      "videos": 17,
+      "views_per_day": 6.915
+    },
+    "veja antes de comprar": {
+      "videos": 13,
+      "views_per_day": 27.796
+    },
+    "achadinho da Shopee": {
+      "videos": 7,
+      "views_per_day": 7.165
+    }
+  },
+  "top_videos": [
+    {
+      "id": "Hp_W03i3JRY",
+      "title": "1/2/3 Forro Antiderrapante Para Gaveta da Shopee: veja antes de comprar | organização #shorts",
+      "views": 586,
+      "views_per_day": 325.311,
+      "engagement": 0.0085
+    },
+    {
+      "id": "2dt5L-6MQkU",
+      "title": "Torneira Inox Prata/Preto Com Chuveiro da Shopee: vale a pena? | cozinha #shorts",
+      "views": 166,
+      "views_per_day": 59.26,
+      "engagement": 0.0
+    },
+    {
+      "id": "2577FB1rytk",
+      "title": "Achadinho da Shopee: Capa Celular Bolsa Case A Prova D'água | celulares e acessórios #shorts",
+      "views": 69,
+      "views_per_day": 23.298,
+      "engagement": 0.0
+    },
+    {
+      "id": "riYoH0cozso",
+      "title": "Camiseta Sandy e Junior Estampa S J 2027 da Shopee: vale a pena? | moda #shorts",
+      "views": 57,
+      "views_per_day": 19.895,
+      "engagement": 0.0
+    },
+    {
+      "id": "-3fS97B1e2k",
+      "title": "Controle Tv Compatível com Samsung Botões da Shopee: vale a pena? | celulares e acessórios #shorts",
+      "views": 20,
+      "views_per_day": 15.372,
+      "engagement": 0.05
+    },
+    {
+      "id": "z51mhPc0b_I",
+      "title": "Avião A Jato De Combate De Espuma da Shopee: vale a pena? | cozinha #shorts",
+      "views": 32,
+      "views_per_day": 13.896,
+      "engagement": 0.0
+    },
+    {
+      "id": "pdL4Lg71dH4",
+      "title": "Achadinho da Shopee: Livro Livro pavimento | papelaria #shorts",
+      "views": 25,
+      "views_per_day": 13.409,
+      "engagement": 0.0
+    },
+    {
+      "id": "3zytsRaQuwI",
+      "title": "Parafusadeira Furadeira 1X Bateria 25V da Shopee: veja antes de comprar | ferramentas #shorts",
+      "views": 14,
+      "views_per_day": 10.253,
+      "engagement": 0.0
+    },
+    {
+      "id": "lsyWS4MOmeU",
+      "title": "MEGA HIDRATAÇÃO OURO MARROQUINO EFEITO da Shopee: veja antes de comprar | achadinhos shopee #shorts",
+      "views": 12,
+      "views_per_day": 7.454,
+      "engagement": 0.0
+    },
+    {
+      "id": "q7fJMMQN-zM",
+      "title": "Achadinho da Shopee: Revista Manequim Vanessa Giácomo linda na | achadinhos shopee #shorts",
+      "views": 10,
+      "views_per_day": 5.962,
+      "engagement": 0.0
+    }
+  ],
+  "low_videos": [
+    {
+      "id": "G2ksnAofy9M",
+      "title": "Mini Craque Everton Ribeiro Campeão da Shopee: veja antes de comprar | achadinhos shopee #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "gnPJngVhxj4",
+      "title": "Celimax The Vita A Retinal Shot Tightening da Shopee: vale a pena? | beleza #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "7PuDXji5xk8",
+      "title": "Garrafa Inox Térmica L/ L/ L/ L da Shopee: vale a pena? | cozinha",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "WpUXc7-W0NE",
+      "title": "Omeleteira Elétrica Agratto Mr Cheff Inox da Shopee: veja antes de comprar | achadinhos shopee",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "ZceEFx7oujQ",
+      "title": "Avião A Jato De Combate De Espuma da Shopee: vale a pena? | cozinha",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "Woors4FtHhI",
+      "title": "Achadinho da Shopee: Livro Livro pavimento | papelaria",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "IP0A0yuZjDc",
+      "title": "Bebe Higiene Conjunto Completo Decoração da Shopee: vale a pena? | casa e decoração",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "WgMSXo3Vmbk",
+      "title": "Bebe Higiene Conjunto Completo Decoração da Shopee: vale a pena? | casa e decoração #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "sreUQ1_pY-c",
+      "title": "Camiseta Sandy e Junior Estampa S J 2027 da Shopee: vale a pena? | moda",
+      "views": 1,
+      "views_per_day": 0.349,
+      "engagement": 0.0
+    },
+    {
+      "id": "fbrir4TjOZ8",
+      "title": "Kit 3 Saquinhos Maternidade Viagem da Shopee: veja antes de comprar | organização",
+      "views": 1,
+      "views_per_day": 0.365,
+      "engagement": 0.0
+    }
+  ],
   "recommendations": [
-    "Ainda não há vídeos públicos com mais de 1 dia para analisar."
-  ]
+    "Títulos longos (>70) estão trazendo mais visualizações por dia.",
+    "Termos que puxam audiência (priorizados nas tags e na escolha de buscas): online, compras, comprar, antes, veja, shorts, gaveta, casas, organizacao, roupas.",
+    "Termos abaixo da média (perdem prioridade): kit, casa, roupa, quarto, beleza, cozinha, banheiro, 2026.",
+    "Gancho de título com melhor resultado: “veja antes de comprar”."
+  ],
+  "median_views_per_day": 1.465,
+  "mean_views_per_day": 14.299
 }
