@@ -108,7 +108,9 @@ class ViralRadarTests(unittest.TestCase):
 
     def test_trends_slot_uses_radar_then_backup_then_google_trends(self):
         viral = [{"item_id": "10", "name": "Mop Giratório Balde", "sales": 5,
-                  "viral_reference": {"views_per_hour": 900}, "trending_topic": "mop giratório"}]
+                  "viral_reference": {"views_per_hour": 900}, "trending_topic": "mop giratório"},
+                 {"item_id": "30", "name": "Repetidor Wifi Sem Fio", "sales": 12, "viral_match": "link",
+                  "viral_reference": {"views_per_hour": 50}}]
         backup = [{"item_id": "20", "name": "Garrafa Térmica Inox", "sales": 90000, "rating": 4.9}]
         env = {"SHOPEE_APP_ID": "x", "SHOPEE_APP_SECRET": "y", "SHOPEE_DISCOVERY_MODE": "", "SHOPEE_VIRAL_RADAR": "1"}
         import json
@@ -123,7 +125,7 @@ class ViralRadarTests(unittest.TestCase):
             trends.assert_not_called()
         self.assertEqual(data["discovery_mode"], "viral_radar_crosschecked")
         # O viral vem primeiro mesmo com menos vendas; o mais vendido fica de reserva.
-        self.assertEqual([p["item_id"] for p in data["products"]], ["10", "20"])
+        self.assertEqual([p["item_id"] for p in data["products"]], ["30", "10", "20"])
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, env), \
                 patch.object(feed, "fetch_viral_products", return_value=([], [])), \

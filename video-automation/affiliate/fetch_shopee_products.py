@@ -558,7 +558,10 @@ def main() -> None:
             if viral:
                 # Reserva: se todos os virais já saíram neste mês, o horário usa os mais vendidos.
                 backup = fetch_products(keyword, app_id, app_secret, sort_type=2)
-                products = rank_products(viral) + rank_products(backup)
+                # Ordem: produto exato do Short viral (link) > nome do produto no título > reserva.
+                linked = [p for p in viral if p.get("viral_match") == "link"]
+                titled = [p for p in viral if p.get("viral_match") != "link"]
+                products = rank_products(linked) + rank_products(titled) + rank_products(backup)
         discovery_mode = "viral_radar_crosschecked"
         if not products:
             products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
