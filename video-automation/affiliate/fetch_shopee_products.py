@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -193,6 +194,187 @@ def fetch_trending_products(app_id: str, app_secret: str, limit: int = 10) -> tu
     return candidates, checked
 
 
+VIRAL_CACHE_TEMPLATE = "radar-viral-v2-{date}.json"
+
+
+def load_viral_references(date: str) -> list[dict]:
+    """Shorts virais do nicho (YouTube Agent Skill), calculados 1x por dia.
+
+    O 1º horário de Trends do dia busca no YouTube (~600 unidades de cota) e guarda o
+    resultado no arquivo do mês; os outros horários reaproveitam. Sem credencial ou sem
+    cota, devolve lista vazia e o horário segue para o Google Trends.
+    """
+    from youtube_agent_research import oauth_access_token, viral_shorts, youtube_getter
+
+    name = VIRAL_CACHE_TEMPLATE.format(date=date)
+    try:
+        from video_common import read_release_json
+        cached = read_release_json("shopee", date, name)
+        if cached and isinstance(cached.get("shorts"), list):
+            print(f"VIRAL_RADAR_CACHE_HIT: {name} ({len(cached['shorts'])} Shorts)")
+            return cached["shorts"]
+    except Exception as error:  # ledger indisponível: calcula de novo
+        print(f"VIRAL_RADAR_CACHE_UNAVAILABLE: {str(error)[:120]}")
+    try:
+        if os.getenv("YOUTUBE_REFRESH_TOKEN_SHOPEE", "").strip():
+            get = youtube_getter(token=oauth_access_token("YOUTUBE_REFRESH_TOKEN_SHOPEE"))
+        else:
+            get = youtube_getter(api_key=os.getenv("YOUTUBE_DATA_API_KEY") or os.getenv("YOUTUBE_API_KEY") or "")
+        shorts = viral_shorts("shopee", get, exclude_channel_id=os.getenv("YOUTUBE_CHANNEL_ID_SHOPEE", ""))
+    except Exception as error:
+        print(f"VIRAL_RADAR_UNAVAILABLE: {str(error)[:160]}")
+        return []
+    if shorts:
+        try:
+            from video_common import upload_release_marker
+            upload_release_marker("shopee", date, name, {
+                "date": date, "policy": "metadata_only_no_competitor_media_or_transcripts",
+                "shorts": shorts[:40],
+            })
+        except Exception as error:
+            print(f"VIRAL_RADAR_CACHE_SAVE_FAILED: {str(error)[:120]}")
+    return shorts
+
+
+def resolve_shopee_item_id(link: str) -> str:
+    """Segue o link curto da Shopee e devolve o itemId do anúncio ("" se não der)."""
+    from urllib.parse import unquote
+
+    pattern = re.compile(r"(?:-i\.|/product/|/opaanlp/|[?&]shopid=|/i\.)(\d+)[./&](?:itemid=)?(\d+)", re.I)
+    try:
+        response = requests.get(link, allow_redirects=True, timeout=15,
+                                headers={"User-Agent": "Mozilla/5.0 (Linux; Android 13) Mobile"})
+        urls = [item.headers.get("Location", "") for item in response.history] + [response.url]
+        body = response.text[:200000] if "html" in response.headers.get("Content-Type", "") else ""
+    except requests.RequestException as error:
+        print(f"VIRAL_LINK_UNRESOLVED: {link} ({type(error).__name__})")
+        return ""
+    for candidate in [*urls, body]:
+        text = unquote(unquote(str(candidate or "")))
+        match = pattern.search(text)
+        if match:
+            return match.group(2)
+    print(f"VIRAL_LINK_NO_ITEM: {link} -> {str(response.url)[:120]}")
+    return ""
+
+
+def fetch_product_by_item_id(item_id: str, app_id: str, app_secret: str) -> list[dict]:
+    """Oferta de afiliado (nosso link) do mesmo anúncio do Short viral."""
+    if not str(item_id).isdigit():
+        return []
+    query = ("{ productOfferV2(itemId: " + str(int(item_id)) + ", page: 1, limit: 1) { nodes { "
+             "itemId shopId productName imageUrl productLink offerLink "
+             "priceMin priceMax sales ratingStar commissionRate shopName periodStartTime } } }")
+    payload = json.dumps({"query": query}, separators=(",", ":"))
+    timestamp = int(time.time())
+    try:
+        response = requests.post(ENDPOINT, data=payload.encode("utf-8"), timeout=20, headers={
+            "Content-Type": "application/json",
+            "Authorization": (f"SHA256 Credential={app_id}, Timestamp={timestamp}, "
+                              f"Signature={signature(app_id, timestamp, payload, app_secret)}"),
+        })
+        response.raise_for_status()
+        products = normalize_products(response.json(), "")
+    except (RuntimeError, requests.RequestException, ValueError) as error:
+        print(f"VIRAL_ITEM_LOOKUP_FAILED: {item_id} ({str(error)[:100]})")
+        return []
+    return [p for p in products if p["item_id"] == str(int(item_id))]
+
+
+def viral_topics(shorts: list[dict], limit: int = 8) -> list[tuple[str, dict]]:
+    """Nome de produto de cada Short viral (o que mais cresce primeiro), sem repetir."""
+    from youtube_agent_research import viral_description_phrase, viral_product_phrase
+
+    topics, seen = [], set()
+    for row in shorts:
+        phrase = viral_product_phrase(row.get("title", ""), "shopee") or viral_description_phrase(row, "shopee")
+        key = frozenset(trend_tokens(phrase))
+        if not phrase or len(key) < 2 or key in seen:
+            continue
+        seen.add(key)
+        topics.append((phrase, row))
+        if len(topics) >= limit:
+            break
+    return topics
+
+
+VIRAL_MIN_SALES = 10
+
+
+def match_viral_products(topic: str, reference: dict, offers: list[dict]) -> list[dict]:
+    """Só aceita anúncio cujo título tem as palavras do produto viral (mín. 2, no máx. 1 faltando),
+    com vendas reais (≥ VIRAL_MIN_SALES) e avaliação boa (is_eligible_product)."""
+    topic_words = trend_tokens(topic)
+    matches = []
+    for product in offers:
+        if _number(product.get("sales")) < VIRAL_MIN_SALES or not is_eligible_product(product):
+            continue
+        overlap = topic_words & trend_tokens(product.get("name", ""))
+        if len(overlap) < 2 or len(overlap) < len(topic_words) - 1:
+            continue
+        product["trending_topic"] = topic
+        product["discovery_source"] = "Radar viral YouTube (Shorts BR) + Shopee Affiliate API"
+        product["trend_match_terms"] = sorted(overlap)
+        product["viral_reference"] = viral_reference_info(reference)
+        product["viral_match"] = "title"
+        matches.append(product)
+    return matches
+
+
+def viral_reference_info(reference: dict) -> dict:
+    return {"video_id": reference.get("video_id"), "title": reference.get("title"),
+            "channel_title": reference.get("channel_title"), "views": reference.get("views"),
+            "views_per_hour": reference.get("views_per_hour")}
+
+
+def fetch_linked_viral_products(shorts: list[dict], app_id: str, app_secret: str,
+                                limit: int = 10) -> list[dict]:
+    """Produto EXATO do Short viral, quando ele traz o link da Shopee na descrição."""
+    from youtube_agent_research import viral_shop_links
+
+    found, seen = [], set()
+    for row in shorts[:limit]:
+        for link in viral_shop_links(row):
+            item_id = resolve_shopee_item_id(link)
+            if not item_id or item_id in seen:
+                continue
+            seen.add(item_id)
+            for product in fetch_product_by_item_id(item_id, app_id, app_secret):
+                if _number(product.get("sales")) < VIRAL_MIN_SALES or not is_eligible_product(product):
+                    print(f"VIRAL_LINKED_PRODUCT_WEAK: {item_id} sales={product.get('sales')} rating={product.get('rating')}")
+                    continue
+                product["trending_topic"] = build_topic_from_name(product.get("name", ""))
+                product["discovery_source"] = "Radar viral YouTube (link do Short) + Shopee Affiliate API"
+                product["viral_reference"] = viral_reference_info(row)
+                product["viral_match"] = "link"
+                print(f"VIRAL_LINKED_PRODUCT: {item_id} views/h={row.get('views_per_hour')} | {product['name'][:70]}")
+                found.append(product)
+            break
+    return found
+
+
+def build_topic_from_name(name: str) -> str:
+    return " ".join(str(name or "").split()[:4])
+
+
+def fetch_viral_products(app_id: str, app_secret: str, date: str, limit: int = 10) -> tuple[list[dict], list[str]]:
+    shorts = load_viral_references(date)
+    candidates = fetch_linked_viral_products(shorts, app_id, app_secret)
+    topics = viral_topics(shorts, limit=limit)
+    checked = []
+    for topic, reference in topics:
+        checked.append(topic)
+        try:
+            offers = fetch_products(topic, app_id, app_secret, sort_type=2)
+        except (RuntimeError, requests.RequestException, ValueError):
+            continue
+        found = match_viral_products(topic, reference, offers)
+        print(f"VIRAL_TOPIC: {topic!r} views/h={reference.get('views_per_hour')} matches={len(found)}")
+        candidates.extend(found)
+    print(f"VIRAL_RADAR_CHECK: topics_checked={len(checked)} matching_affiliate_products={len(candidates)}")
+    return candidates, checked
+
+
 def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 2) -> list[dict]:
     # Search by category first. If Shopee's GraphQL backend returns its generic
     # 10000 System Error for a keyword query, retry with the same official
@@ -293,6 +475,12 @@ def product_score(product: dict) -> float:
         score -= 2
     if product.get("trending_topic"):
         score += 5
+    viral = product.get("viral_reference") or {}
+    if viral:
+        # Produto em alta nos Shorts: mais views/hora do vídeo de referência, mais peso (máx. +8).
+        score += min(8.0, math.log10(1 + _number(viral.get("views_per_hour"))) * 2.5)
+    if product.get("viral_match") == "link":
+        score += 6  # é o produto exato do Short viral (link da Shopee na descrição)
     if str(product.get("keyword") or "").strip():
         score += 2  # oferta da categoria pedida (não do fallback global)
     return round(score, 3)
@@ -348,17 +536,36 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slot", type=int, choices=range(1, 12), required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--date", default="", help="AAAA-MM-DD (cache diário do radar viral)")
     args = parser.parse_args()
     app_id = os.getenv("SHOPEE_APP_ID", "").strip()
     app_secret = os.getenv("SHOPEE_APP_SECRET", "").strip()
     if not app_id or not app_secret:
         raise RuntimeError("Configure os secrets SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
     keyword = KEYWORDS[(args.slot - 1) % len(KEYWORDS)]
-    selected_mode = discovery_mode_for_slot(args.slot)
-    checked_trends = []
+    selected_mode = os.getenv("SHOPEE_DISCOVERY_MODE", "").strip() or discovery_mode_for_slot(args.slot)
+    if selected_mode not in ("google_trends", "best_selling", "recent"):
+        raise ValueError(f"SHOPEE_DISCOVERY_MODE inválido: {selected_mode}")
+    checked_trends, checked_viral = [], []
     if selected_mode == "google_trends":
-        products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
-        discovery_mode = "google_trends_crosschecked" if products else "google_trends_fallback_best_selling"
+        # 1º radar viral (Shorts em alta no nicho), 2º Google Trends, 3º mais vendidos.
+        products = []
+        if os.getenv("SHOPEE_VIRAL_RADAR", "1").strip() != "0":
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            date = args.date or datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+            viral, checked_viral = fetch_viral_products(app_id, app_secret, date)
+            if viral:
+                # Reserva: se todos os virais já saíram neste mês, o horário usa os mais vendidos.
+                backup = fetch_products(keyword, app_id, app_secret, sort_type=2)
+                # Ordem: produto exato do Short viral (link) > nome do produto no título > reserva.
+                linked = [p for p in viral if p.get("viral_match") == "link"]
+                titled = [p for p in viral if p.get("viral_match") != "link"]
+                products = rank_products(linked) + rank_products(titled) + rank_products(backup)
+        discovery_mode = "viral_radar_crosschecked"
+        if not products:
+            products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
+            discovery_mode = "google_trends_crosschecked" if products else "google_trends_fallback_best_selling"
         if not products:
             print("GOOGLE_TRENDS_NO_MATCH: usando mais vendidos da categoria como fallback.")
             products = fetch_products(keyword, app_id, app_secret, sort_type=2)
@@ -368,7 +575,11 @@ def main() -> None:
     else:
         products = fetch_products(keyword, app_id, app_secret, sort_type=1)
         discovery_mode = "shopee_recent"
-    products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best")
+    if discovery_mode == "viral_radar_crosschecked":
+        seen_ids: set[str] = set()
+        products = [p for p in products if not (str(p.get("item_id")) in seen_ids or seen_ids.add(str(p.get("item_id"))))]
+    else:
+        products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best")
     print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
     for product in products[:5]:
         print(
@@ -376,6 +587,7 @@ def main() -> None:
             f"score={product.get('quality_score')} sales={product.get('sales')} "
             f"rating={product.get('rating')} commission={product.get('commission_rate')} "
             f"offer_start={product.get('offer_start_time')} "
+            f"viral={(product.get('viral_reference') or {}).get('views_per_hour')} "
             f"| {str(product.get('name'))[:80]}"
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -385,6 +597,7 @@ def main() -> None:
         "keyword": keyword,
         "discovery_mode": discovery_mode,
         "google_trends_topics_checked": checked_trends,
+        "viral_topics_checked": checked_viral,
         "products": products,
     }
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -220,6 +220,19 @@ def upload_release_marker(channel: str, date: str, marker_name: str, payload: di
     return True
 
 
+def read_release_json(channel: str, date: str, name: str) -> dict | None:
+    """Lê um JSON guardado no arquivo do mês (ex.: cache diário do radar viral)."""
+    repository, session, release = find_monthly_release(channel, date, create=False)
+    if release is None:
+        return None
+    for asset in list_release_assets(session, repository, release):
+        if asset.get("name") == name:
+            response = session.get(asset["url"], headers={"Accept": "application/octet-stream"}, timeout=60)
+            response.raise_for_status()
+            return json.loads(response.content.decode("utf-8"))
+    return None
+
+
 def release_marker_exists(channel: str, date: str, marker_name: str) -> bool:
     repository, session, release = find_monthly_release(channel, date, create=False)
     if release is None:

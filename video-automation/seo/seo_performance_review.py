@@ -25,7 +25,8 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "affiliate"))
-from youtube_agent_research import TITLE_VISIBLE, profile, terms  # noqa: E402
+from youtube_agent_research import (TITLE_VISIBLE, profile, terms, viral_product_phrase,  # noqa: E402
+                                    viral_shorts, youtube_getter)
 
 API = "https://www.googleapis.com/youtube/v3"
 MIN_AGE_DAYS = 1.0
@@ -169,6 +170,12 @@ def report_markdown(data: dict) -> str:
                   f"(mediana {data.get('median_views_per_day')})", ""]
     lines += ["## Recomendações aplicadas automaticamente", ""]
     lines += [f"- {r}" for r in data["recommendations"]] or ["- Nenhuma ainda."]
+    viral = data.get("viral_references") or []
+    if viral:
+        lines += ["", "## Shorts virais do nicho (últimos 7 dias, referência de tema e título)", "",
+                  "| Short | Canal | Views/hora | Produto extraído |", "|---|---|---|---|"]
+        lines += [f"| [{v['title']}](https://youtu.be/{v['video_id']}) | {v.get('channel_title', '')} | "
+                  f"{v.get('views_per_hour')} | {v.get('product') or '—'} |" for v in viral]
     for key, label in (("top_videos", "Melhores vídeos"), ("low_videos", "Vídeos com menor alcance")):
         lines += ["", f"## {label}", "", "| Vídeo | Views | Views/dia |", "|---|---|---|"]
         lines += [f"| [{v['title']}](https://youtu.be/{v['id']}) | {v['views']} | {v['views_per_day']} |"
@@ -209,6 +216,20 @@ def print_diagnostics(videos: list[dict]) -> None:
             print(f"SEO_DIAG_{kind.upper()}: {len(values)} públicos | média={sum(values) / len(values):.1f} | máx={max(values)}")
 
 
+def viral_references(token: str, channel: str, channel_id: str, limit: int = 15) -> list[dict]:
+    """Radar viral da YouTube Agent Skill para o relatório (só metadados; falha não derruba)."""
+    if "viral_queries" not in profile(channel):
+        return []
+    try:
+        shorts = viral_shorts(channel, youtube_getter(token=token), exclude_channel_id=channel_id)
+    except Exception as error:
+        print(f"VIRAL_RADAR_UNAVAILABLE: {str(error)[:160]}")
+        return []
+    keep = ("video_id", "title", "channel_title", "views", "views_per_hour")
+    return [{**{k: row.get(k) for k in keep}, "product": viral_product_phrase(row.get("title", ""), channel)}
+            for row in shorts[:limit]]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", required=True)
@@ -219,6 +240,7 @@ def main(argv=None) -> int:
     videos = fetch_videos(token, config["channel_id"])
     print_diagnostics(videos)
     data = summarize(videos, args.channel)
+    data["viral_references"] = viral_references(token, args.channel, config["channel_id"])
     out = ROOT / "seo"
     out.mkdir(exist_ok=True)
     (out / f"learnings-{args.channel}.json").write_text(

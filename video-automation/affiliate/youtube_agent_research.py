@@ -62,6 +62,39 @@ CHANNEL_PROFILES: dict[str, dict] = {
         "banned": {"golpe", "falsificado", "replica", "fake", "reclamacao", "reclame", "processo",
                    "roubo", "hackear", "gratis", "cupom"},
         "hooks": ["vale a pena?", "veja antes de comprar", "achadinho da Shopee"],
+        # Radar viral: buscas de Shorts do nicho (cada busca custa 100 unidades de cota).
+        "viral_queries": ["achadinhos shopee", "achadinhos da shopee", "comprinhas shopee",
+                          "achados shopee casa", "achadinhos shopee cozinha", "produtos virais shopee"],
+        # Palavras do nicho que não identificam um produto (sobra o nome do produto).
+        "viral_generic": {
+            "achadinho", "achadinhos", "achado", "achados", "achei", "shopee", "shorts", "short",
+            "comprinha", "comprinhas", "compra", "compras", "comprei", "comprar", "produto",
+            "produtos", "viral", "virais", "viralizou", "melhores", "melhor", "top", "vendidos",
+            "link", "bio", "descricao", "comentarios", "testei", "teste", "testando", "recebidos",
+            "recebi", "unboxing", "review", "barato", "baratos", "barata", "baratinho", "utilidades",
+            "utilidade", "coisas", "coisa", "essa", "esse", "isso", "esses", "essas", "voce",
+            "vai", "vou", "amar", "amei", "precisa", "precisam", "ter", "casa", "cozinha",
+            "lar", "parte", "part", "ate", "aqui", "olha", "olhem", "gente", "meu", "minha",
+            "nao", "sim", "muito", "muita", "tudo", "todo", "toda", "nunca", "sempre", "hoje",
+            "agora", "novo", "nova", "novos", "novas", "dica", "dicas", "favoritos", "favorito",
+            "ideias", "ideia", "inteligente", "inteligentes", "incrivel", "incriveis", "perfeito",
+            "perfeita", "util", "uteis", "facil", "pratico", "pratica", "vale", "pena", "real",
+            "custa", "reais", "tiktok", "mercado", "livre", "amazon", "temu", "shein", "aliexpress",
+            "brasil", "2024", "2025", "2026", "funciona", "presente", "presentes", "organizacao",
+            "decoracao", "moda", "beleza", "achar", "acho", "esta", "estao", "fiz", "chegou",
+            "veja", "ver", "antes", "depois", "melhorou", "mudou", "vida", "dia", "dias",
+            # ganchos comuns de título (não são nome de produto)
+            "aproveita", "aproveite", "pela", "pelas", "meus", "minhas", "qualquer", "lugar", "alem",
+            "super", "lindo", "linda", "lindos", "virou", "rotina", "charme", "nem", "parecer",
+            "parece", "outra", "outro", "sua", "seu", "suas", "seus", "deixa", "deixe", "cara",
+            "protege", "proteja", "sem", "leva", "famosa", "famoso", "renovei", "salva", "salvam",
+            "facilita", "facilitam", "familia", "espaco", "fortuna", "compre", "inutilidades",
+            "aleatorias", "realmente", "deveria", "deveriam", "belezinha", "filha", "filho",
+            "quarto", "banheiro", "sala", "faxina", "reforma", "reforme", "pensa", "pensam",
+            "sofra", "mais", "fyp", "public", "onlinee", "online", "comprinhasonline", "acheinashopee",
+            "dava", "nada", "usar", "quebra", "grupo", "vip", "promocao", "promocoes", "oferta",
+            "ofertas", "desconto", "descontos", "cupons", "whatsapp", "telegram", "canal", "inscreva", "isso", "disso", "dessa", "desse", "nossa", "nossas",
+        },
     },
     "vivaleve": {
         "brand": "VivaLeve",
@@ -322,6 +355,177 @@ def research_keyword(keyword: str, channel: str, max_competitors: int = 8,
 
     cache.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
+
+
+# --------------------------------------------------------------- radar viral
+
+VIRAL_POLICY = "metadata_only_no_competitor_media_or_transcripts"
+
+
+def oauth_access_token(refresh_env: str) -> str:
+    """Token de acesso do próprio canal (escopo youtube.readonly basta para a busca)."""
+    response = requests.post("https://oauth2.googleapis.com/token", data={
+        "client_id": os.environ["YOUTUBE_CLIENT_ID"],
+        "client_secret": os.environ["YOUTUBE_CLIENT_SECRET"],
+        "refresh_token": os.environ[refresh_env],
+        "grant_type": "refresh_token",
+    }, timeout=20)
+    response.raise_for_status()
+    return response.json()["access_token"]
+
+
+def youtube_getter(token: str = "", api_key: str = ""):
+    """get(resource, params) -> JSON da Data API v3 (OAuth do canal ou chave de API)."""
+    if not token and not api_key:
+        raise RuntimeError("Radar viral sem credencial do YouTube.")
+
+    def get(resource: str, params: dict) -> dict:
+        query = dict(params)
+        headers = {}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        else:
+            query["key"] = api_key
+        response = requests.get(f"https://www.googleapis.com/youtube/v3/{resource}",
+                                params=query, headers=headers, timeout=15)
+        response.raise_for_status()
+        return response.json()
+    return get
+
+
+def _iso_seconds(value: str) -> int:
+    match = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", str(value or ""))
+    if not match:
+        return 0
+    days, hours, minutes, seconds = (int(part or 0) for part in match.groups())
+    return days * 86400 + hours * 3600 + minutes * 60 + seconds
+
+
+def viral_shorts(channel: str, get, days: int = 7, per_query: int = 25, max_queries: int = 6,
+                 min_views: int = 1000, exclude_channel_id: str = "", now: datetime | None = None) -> list[dict]:
+    """Shorts do nicho que mais cresceram nos últimos `days` dias (views por hora).
+
+    Lê apenas metadados públicos (título, canal, data, visualizações); nunca baixa vídeo,
+    áudio, thumbnail ou transcrição. Custo: 100 unidades por busca + 1 por lote de detalhes.
+    """
+    from datetime import timedelta, timezone
+
+    now = now or datetime.now(timezone.utc)
+    after = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found: dict[str, dict] = {}
+    queries = list(profile(channel).get("viral_queries", []))[:max(0, max_queries)]
+    for query in queries:
+        try:
+            payload = get("search", {
+                "part": "snippet", "type": "video", "q": query, "order": "viewCount",
+                "publishedAfter": after, "regionCode": "BR", "relevanceLanguage": "pt",
+                "videoDuration": "short", "maxResults": min(max(per_query, 1), 50),
+            })
+        except Exception as error:  # cota/rede: o radar é opcional
+            print(f"VIRAL_RADAR_SEARCH_ERROR: {query!r}: {str(error)[:120]}", flush=True)
+            continue
+        for item in payload.get("items", []):
+            video_id = (item.get("id") or {}).get("videoId")
+            snippet = item.get("snippet") or {}
+            if not video_id or snippet.get("channelId") == exclude_channel_id:
+                continue
+            found.setdefault(video_id, {
+                "video_id": video_id, "title": snippet.get("title", ""),
+                "channel_title": snippet.get("channelTitle", ""),
+                "published_at": snippet.get("publishedAt", ""), "query": query,
+            })
+    ids = list(found)
+    for start in range(0, len(ids), 50):
+        try:
+            detail = get("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[start:start + 50])})
+        except Exception as error:
+            print(f"VIRAL_RADAR_DETAIL_ERROR: {str(error)[:120]}", flush=True)
+            continue
+        for item in detail.get("items", []):
+            row = found.get(item.get("id"))
+            if row is not None:
+                row["views"] = int((item.get("statistics") or {}).get("viewCount", 0) or 0)
+                row["seconds"] = _iso_seconds((item.get("contentDetails") or {}).get("duration", ""))
+                # Só o texto (nome do produto / link da loja); nada de mídia do vídeo.
+                row["description"] = str((item.get("snippet") or {}).get("description", ""))[:800]
+    result = []
+    for row in found.values():
+        try:
+            published = datetime.fromisoformat(row["published_at"].replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        hours = max(1.0, (now - published).total_seconds() / 3600)
+        views = int(row.get("views", 0))
+        if views < min_views or not 0 < int(row.get("seconds", 0)) <= 180:
+            continue
+        row["views_per_hour"] = round(views / hours, 1)
+        result.append(row)
+    result.sort(key=lambda row: row["views_per_hour"], reverse=True)
+    print(f"VIRAL_RADAR: queries={len(queries)} candidates={len(found)} shorts={len(result)}", flush=True)
+    return result
+
+
+SHOPEE_LINK_RE = re.compile(r"https?://(?:s\.shopee\.com\.br|shopee\.com\.br|shope\.ee)/[^\s)\]>\"']+", re.I)
+
+
+def viral_shop_links(row: dict) -> list[str]:
+    """Links da Shopee no título/descrição do Short viral (apontam para o produto exato)."""
+    text = f"{row.get('title', '')}\n{row.get('description', '')}"
+    return list(dict.fromkeys(link.rstrip(".,!;:") for link in SHOPEE_LINK_RE.findall(text)))[:3]
+
+
+def viral_description_phrase(row: dict, channel: str) -> str:
+    """Nome do produto na descrição (linhas sem link/hashtag), quando o título é só gancho."""
+    for line in str(row.get("description", "")).splitlines()[:6]:
+        line = SHOPEE_LINK_RE.sub(" ", line)
+        phrase = viral_product_phrase(line, channel)
+        if phrase:
+            return phrase
+    return ""
+
+
+def viral_product_phrase(title: str, channel: str, max_words: int = 3) -> str:
+    """Extrai o nome do produto do título de um Short viral ("" se não houver produto claro).
+
+    Remove hashtags, emojis e as palavras genéricas do nicho; fica o trecho com mais
+    palavras de produto (2 a `max_words` palavras seguidas, sem conectivos nas pontas).
+    """
+    generic = profile(channel).get("viral_generic", set()) | STOPWORDS | profile(channel)["banned"]
+    text = re.sub(r"#\S+", " ", str(title or ""))
+    best: list[str] = []
+    for segment in re.split(r"[|!?.,:;()\[\]{}\"“”/\-–—+]+", text):
+        run: list[str] = []
+        runs: list[list[str]] = []
+        for word in re.findall(r"[A-Za-zÀ-ÿ0-9]+", segment):
+            plain = normalize(word)
+            connector = plain in {"de", "da", "do", "para", "pra", "com", "em"}
+            if connector and run:
+                run.append(word.lower())
+                continue
+            if len(plain) < 3 or plain.isdigit() or plain in generic:
+                if run:
+                    runs.append(run)
+                run = []
+                continue
+            run.append(word.lower())
+        if run:
+            runs.append(run)
+        for candidate in runs:
+            while candidate and normalize(candidate[-1]) in {"de", "da", "do", "para", "pra", "com", "em"}:
+                candidate = candidate[:-1]
+            content = [w for w in candidate if normalize(w) not in {"de", "da", "do", "para", "pra", "com", "em"}]
+            if len(content) > len([w for w in best if normalize(w) not in {"de", "da", "do", "para", "pra", "com", "em"}]):
+                best = candidate
+    picked, content = [], 0
+    for word in best:
+        is_connector = normalize(word) in {"de", "da", "do", "para", "pra", "com", "em"}
+        if not is_connector and content >= max_words:
+            break
+        picked.append(word)
+        content += 0 if is_connector else 1
+    while picked and normalize(picked[-1]) in {"de", "da", "do", "para", "pra", "com", "em"}:
+        picked.pop()
+    return " ".join(picked) if content >= 2 else ""
 
 
 def relevant_suggestions(research: dict | None, primary: str, channel: str,
