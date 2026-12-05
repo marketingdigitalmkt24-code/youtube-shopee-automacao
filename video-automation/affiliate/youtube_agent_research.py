@@ -92,7 +92,8 @@ CHANNEL_PROFILES: dict[str, dict] = {
             "aleatorias", "realmente", "deveria", "deveriam", "belezinha", "filha", "filho",
             "quarto", "banheiro", "sala", "faxina", "reforma", "reforme", "pensa", "pensam",
             "sofra", "mais", "fyp", "public", "onlinee", "online", "comprinhasonline", "acheinashopee",
-            "dava", "nada", "usar", "quebra", "isso", "disso", "dessa", "desse", "nossa", "nossas",
+            "dava", "nada", "usar", "quebra", "grupo", "vip", "promocao", "promocoes", "oferta",
+            "ofertas", "desconto", "descontos", "cupons", "whatsapp", "telegram", "canal", "inscreva", "isso", "disso", "dessa", "desse", "nossa", "nossas",
         },
     },
     "vivaleve": {

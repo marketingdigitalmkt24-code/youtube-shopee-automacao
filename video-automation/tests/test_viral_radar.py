@@ -159,6 +159,23 @@ class ViralRadarTests(unittest.TestCase):
         with patch.object(feed.requests, "get", return_value=Final()):
             self.assertEqual(feed.resolve_shopee_item_id("https://s.shopee.com.br/x"), "22334455")
 
+    def test_resolve_item_id_from_opaanlp_path(self):
+        class Final:
+            history = []
+            url = "https://shopee.com.br/opaanlp/526273502/29341631673?__mobile__=1&exp_group=rollout"
+            headers = {"Content-Type": "text/html"}
+            text = ""
+        with patch.object(feed.requests, "get", return_value=Final()):
+            self.assertEqual(feed.resolve_shopee_item_id("https://s.shopee.com.br/x"), "29341631673")
+
+    def test_exact_linked_product_outranks_title_match(self):
+        base = {"name": "Mop Giratório Balde", "sales": 1000, "rating": 4.8,
+                "viral_reference": {"views_per_hour": 500}}
+        linked = {**base, "item_id": "1", "viral_match": "link"}
+        title = {**base, "item_id": "2", "viral_match": "title"}
+        self.assertEqual([p["item_id"] for p in feed.rank_products([title, linked])], ["1", "2"])
+        self.assertEqual(skill.viral_product_phrase("ENTRE NO GRUPO VIP DE PROMOÇÕES", "shopee"), "")
+
     def test_description_phrase_when_title_is_only_hook(self):
         row = {"title": "SUA CASA VAI PARECER OUTRA COM ISSO! #shopee",
                "description": "Luminária de LED com sensor de presença 👇\nhttps://s.shopee.com.br/abc"}

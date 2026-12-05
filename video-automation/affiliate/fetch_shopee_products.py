@@ -240,7 +240,7 @@ def resolve_shopee_item_id(link: str) -> str:
     """Segue o link curto da Shopee e devolve o itemId do anúncio ("" se não der)."""
     from urllib.parse import unquote
 
-    pattern = re.compile(r"(?:-i\.|/product/|[?&]itemid=|/i\.)(\d+)[./&](?:itemid=)?(\d+)", re.I)
+    pattern = re.compile(r"(?:-i\.|/product/|/opaanlp/|[?&]shopid=|/i\.)(\d+)[./&](?:itemid=)?(\d+)", re.I)
     try:
         response = requests.get(link, allow_redirects=True, timeout=15,
                                 headers={"User-Agent": "Mozilla/5.0 (Linux; Android 13) Mobile"})
@@ -479,6 +479,8 @@ def product_score(product: dict) -> float:
     if viral:
         # Produto em alta nos Shorts: mais views/hora do vídeo de referência, mais peso (máx. +8).
         score += min(8.0, math.log10(1 + _number(viral.get("views_per_hour"))) * 2.5)
+    if product.get("viral_match") == "link":
+        score += 6  # é o produto exato do Short viral (link da Shopee na descrição)
     if str(product.get("keyword") or "").strip():
         score += 2  # oferta da categoria pedida (não do fallback global)
     return round(score, 3)
