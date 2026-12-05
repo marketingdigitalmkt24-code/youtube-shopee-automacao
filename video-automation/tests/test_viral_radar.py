@@ -133,6 +133,37 @@ class ViralRadarTests(unittest.TestCase):
             data = json.loads(Path(f"{tmp}/o.json").read_text())
         self.assertEqual(data["discovery_mode"], "google_trends_crosschecked")
 
+    def test_shop_link_in_description_gives_exact_product(self):
+        row = {"video_id": "AAA", "title": "APROVEITA A INTERNET PELA CASA TODA #achadinhos",
+               "description": "Compre aqui 👉 https://s.shopee.com.br/2BGuG0Vbtm\n#achadinhos",
+               "views_per_hour": 7532.0}
+        self.assertEqual(skill.viral_shop_links(row), ["https://s.shopee.com.br/2BGuG0Vbtm"])
+        offer = {"item_id": "22334455", "name": "Repetidor de Sinal Wifi 300Mbps", "sales": 5000, "rating": 4.8}
+        with patch.object(feed, "resolve_shopee_item_id", return_value="22334455") as resolve, \
+                patch.object(feed, "fetch_product_by_item_id", return_value=[offer]):
+            found = feed.fetch_linked_viral_products([row], "x", "y")
+        resolve.assert_called_once_with("https://s.shopee.com.br/2BGuG0Vbtm")
+        self.assertEqual(found[0]["item_id"], "22334455")
+        self.assertEqual(found[0]["viral_match"], "link")
+        self.assertEqual(found[0]["viral_reference"]["video_id"], "AAA")
+
+    def test_resolve_item_id_from_redirect(self):
+        class Hop:
+            headers = {"Location": "https://shopee.com.br/universal-link/product/111/22334455?smtt=0"}
+
+        class Final:
+            history = [Hop()]
+            url = "https://shopee.com.br/Repetidor-Wifi-i.111.22334455"
+            headers = {"Content-Type": "text/html"}
+            text = ""
+        with patch.object(feed.requests, "get", return_value=Final()):
+            self.assertEqual(feed.resolve_shopee_item_id("https://s.shopee.com.br/x"), "22334455")
+
+    def test_description_phrase_when_title_is_only_hook(self):
+        row = {"title": "SUA CASA VAI PARECER OUTRA COM ISSO! #shopee",
+               "description": "Luminária de LED com sensor de presença 👇\nhttps://s.shopee.com.br/abc"}
+        self.assertEqual(skill.viral_description_phrase(row, "shopee"), "luminária de led com sensor")
+
     def test_report_lists_viral_references(self):
         import seo_performance_review as review
         data = review.summarize([], "shopee", now=NOW)

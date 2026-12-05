@@ -83,6 +83,16 @@ CHANNEL_PROFILES: dict[str, dict] = {
             "brasil", "2024", "2025", "2026", "funciona", "presente", "presentes", "organizacao",
             "decoracao", "moda", "beleza", "achar", "acho", "esta", "estao", "fiz", "chegou",
             "veja", "ver", "antes", "depois", "melhorou", "mudou", "vida", "dia", "dias",
+            # ganchos comuns de título (não são nome de produto)
+            "aproveita", "aproveite", "pela", "pelas", "meus", "minhas", "qualquer", "lugar", "alem",
+            "super", "lindo", "linda", "lindos", "virou", "rotina", "charme", "nem", "parecer",
+            "parece", "outra", "outro", "sua", "seu", "suas", "seus", "deixa", "deixe", "cara",
+            "protege", "proteja", "sem", "leva", "famosa", "famoso", "renovei", "salva", "salvam",
+            "facilita", "facilitam", "familia", "espaco", "fortuna", "compre", "inutilidades",
+            "aleatorias", "realmente", "deveria", "deveriam", "belezinha", "filha", "filho",
+            "quarto", "banheiro", "sala", "faxina", "reforma", "reforme", "pensa", "pensam",
+            "sofra", "mais", "fyp", "public", "onlinee", "online", "comprinhasonline", "acheinashopee",
+            "dava", "nada", "usar", "quebra", "isso", "disso", "dessa", "desse", "nossa", "nossas",
         },
     },
     "vivaleve": {
@@ -426,7 +436,7 @@ def viral_shorts(channel: str, get, days: int = 7, per_query: int = 25, max_quer
     ids = list(found)
     for start in range(0, len(ids), 50):
         try:
-            detail = get("videos", {"part": "statistics,contentDetails", "id": ",".join(ids[start:start + 50])})
+            detail = get("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[start:start + 50])})
         except Exception as error:
             print(f"VIRAL_RADAR_DETAIL_ERROR: {str(error)[:120]}", flush=True)
             continue
@@ -435,6 +445,8 @@ def viral_shorts(channel: str, get, days: int = 7, per_query: int = 25, max_quer
             if row is not None:
                 row["views"] = int((item.get("statistics") or {}).get("viewCount", 0) or 0)
                 row["seconds"] = _iso_seconds((item.get("contentDetails") or {}).get("duration", ""))
+                # Só o texto (nome do produto / link da loja); nada de mídia do vídeo.
+                row["description"] = str((item.get("snippet") or {}).get("description", ""))[:800]
     result = []
     for row in found.values():
         try:
@@ -450,6 +462,25 @@ def viral_shorts(channel: str, get, days: int = 7, per_query: int = 25, max_quer
     result.sort(key=lambda row: row["views_per_hour"], reverse=True)
     print(f"VIRAL_RADAR: queries={len(queries)} candidates={len(found)} shorts={len(result)}", flush=True)
     return result
+
+
+SHOPEE_LINK_RE = re.compile(r"https?://(?:s\.shopee\.com\.br|shopee\.com\.br|shope\.ee)/[^\s)\]>\"']+", re.I)
+
+
+def viral_shop_links(row: dict) -> list[str]:
+    """Links da Shopee no título/descrição do Short viral (apontam para o produto exato)."""
+    text = f"{row.get('title', '')}\n{row.get('description', '')}"
+    return list(dict.fromkeys(link.rstrip(".,!;:") for link in SHOPEE_LINK_RE.findall(text)))[:3]
+
+
+def viral_description_phrase(row: dict, channel: str) -> str:
+    """Nome do produto na descrição (linhas sem link/hashtag), quando o título é só gancho."""
+    for line in str(row.get("description", "")).splitlines()[:6]:
+        line = SHOPEE_LINK_RE.sub(" ", line)
+        phrase = viral_product_phrase(line, channel)
+        if phrase:
+            return phrase
+    return ""
 
 
 def viral_product_phrase(title: str, channel: str, max_words: int = 3) -> str:
