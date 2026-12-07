@@ -591,29 +591,40 @@ SHORT_SUBTITLE_STYLE = (
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                         photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
                         slot: int = 11) -> dict:
-    """Gera o Short vertical do mesmo produto (narração própria, ~20-30 s).
+    """Gera o Short vertical do mesmo produto (narração própria, até 10 s).
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
     """
-    from shorts import (build_short_description, build_short_narration, build_short_title,
-                        make_short_slides, shot_count, slot_has_horizontal)
+    from shorts import (SHORT_MAX_SECONDS, build_short_description, build_short_narration,
+                        build_short_title, make_short_slides, shot_count, slot_has_horizontal)
 
     has_full_video = slot_has_horizontal(slot)
     short_dir = day / f"{stem}-short"
     short_dir.mkdir(parents=True, exist_ok=True)
-    narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video)
     audio = short_dir / "short.mp3"
     subtitles = short_dir / "short.srt"
     video = day / f"{stem}-short.mp4"
-    asyncio.run(make_audio(narration, audio, rate="+12%"))  # ritmo de Shorts
-    probe = __import__("subprocess").run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
-        capture_output=True, text=True, check=True,
-    )
-    duration = float(probe.stdout.strip())
-    if duration > 58:
-        raise RuntimeError(f"Narração do Short longa demais ({duration:.1f}s).")
+
+    def audio_seconds() -> float:
+        probe = __import__("subprocess").run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
+            capture_output=True, text=True, check=True,
+        )
+        return float(probe.stdout.strip())
+
+    # Até SHORT_MAX_SECONDS: acelera a voz e, se ainda passar, encurta o nome falado.
+    duration = 0.0
+    for max_words, rate in ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")):
+        narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
+                                          max_words=max_words)
+        asyncio.run(make_audio(narration, audio, rate=rate))
+        duration = audio_seconds()
+        if duration <= SHORT_MAX_SECONDS:
+            break
+    if duration > SHORT_MAX_SECONDS:
+        raise RuntimeError(f"Narração do Short acima de {SHORT_MAX_SECONDS:.0f}s ({duration:.1f}s).")
+    print(f"SHORT_NARRATION: {duration:.1f}s | {narration}", flush=True)
     build_srt(narration, duration, subtitles)
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
                                has_full_video=has_full_video, shots=shot_count(duration))

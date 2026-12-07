@@ -38,7 +38,8 @@ def slot_has_horizontal(slot: int) -> bool:
 SAFE_RIGHT = SW - 150
 
 
-SHOT_SECONDS = 1.7  # um corte a cada ~1,7 s
+SHOT_SECONDS = 1.25  # um corte a cada ~1,25 s (Short de até 10 s = 6 a 8 cortes)
+SHORT_MAX_SECONDS = 10.0  # Short curto: produto + onde comprar, sem perder o contexto
 
 
 def shot_count(duration: float) -> int:
@@ -145,16 +146,25 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
     return slides
 
 
-def build_short_narration(display_name: str, keyword: str, benefit: str, has_full_video: bool = True) -> str:
-    """Roteiro curto e direto (Shorts): gancho, produto, motivo, CTA."""
-    where = ("na primeira linha da descrição e no vídeo completo do canal" if has_full_video
-             else "na primeira linha da descrição")
-    return (
-        f"Olha esse achadinho da Shopee em {keyword}: {display_name}! "
-        f"{benefit} "
-        f"O link pra comprar está {where}. "
-        "Segue o canal pra mais achadinhos!"
-    )
+def short_product_name(display_name: str, max_words: int = 0) -> str:
+    words = str(display_name or "").split()
+    return " ".join(words[:max_words]) if max_words and len(words) > max_words else " ".join(words)
+
+
+def build_short_narration(display_name: str, keyword: str, benefit: str = "", has_full_video: bool = True,
+                          max_words: int = 0) -> str:
+    """Roteiro de até ~10 s: o quê (produto + categoria) e onde comprar (canal + link).
+
+    A categoria (palavra-chave principal) é sempre falada; o benefício longo fica só na tela
+    e no vídeo horizontal, para caber em 10 s sem perder o contexto.
+    """
+    name = short_product_name(display_name, max_words)
+    keyword = str(keyword or "").strip()
+    opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
+              else f"Achadinho da Shopee em {keyword}: {name}!")
+    cta = ("Pra comprar, entra no canal e clica no link do vídeo completo!" if has_full_video
+           else "O link pra comprar está na descrição. Entra no canal pra ver mais!")
+    return f"{opener} {cta}"
 
 
 def build_short_title(main_title: str, display_name: str) -> str:

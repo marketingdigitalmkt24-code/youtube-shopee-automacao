@@ -63,12 +63,25 @@ class ShortBuildersTests(unittest.TestCase):
         self.assertNotIn(shorts.MAIN_VIDEO_PLACEHOLDER, description)
         narration = shorts.build_short_narration("Garrafa", "cozinha", "Praticidade.", has_full_video=False)
         self.assertNotIn("vídeo completo", narration)
-        self.assertIn("primeira linha da descrição", narration)
+        self.assertIn("link pra comprar está na descrição", narration)
+        self.assertIn("canal", narration)
         # Palavra-chave falada (validada no upload) e gancho logo na 1ª frase.
-        self.assertTrue(narration.startswith("Olha esse achadinho da Shopee em cozinha: Garrafa!"))
+        self.assertTrue(narration.startswith("Achadinho da Shopee em cozinha: Garrafa!"))
+
+    def test_ten_second_narration_keeps_product_category_and_cta(self):
+        full = shorts.build_short_narration("Mop Spray Com Reservatório Esfregão", "limpeza", "x")
+        self.assertTrue(full.startswith("Achadinho da Shopee em limpeza: Mop Spray Com Reservatório Esfregão!"))
+        self.assertIn("entra no canal e clica no link do vídeo completo", full)
+        self.assertLessEqual(len(full.split()), 22)  # ~10 s de fala a +15%
+        short = shorts.build_short_narration("Mop Spray Com Reservatório Esfregão", "limpeza", "x", max_words=2)
+        self.assertIn(": Mop Spray!", short)
+        fallback = shorts.build_short_narration("Garrafa Térmica", "achadinhos shopee", "x")
+        self.assertTrue(fallback.startswith("Achadinhos shopee: Garrafa Térmica!"))
+        self.assertEqual(shorts.SHORT_MAX_SECONDS, 10.0)
 
     def test_shorts_cut_every_couple_of_seconds(self):
-        self.assertEqual(shorts.shot_count(15.0), 9)
+        self.assertEqual(shorts.shot_count(10.0), 8)
+        self.assertEqual(shorts.shot_count(15.0), 12)
         self.assertEqual(shorts.shot_count(5.0), 6)
         self.assertEqual(shorts.shot_count(60.0), 16)
 
@@ -117,7 +130,7 @@ class ShortBuildersTests(unittest.TestCase):
             Path(metadata["short"]["subtitles"]).write_text("1\n00:00:00,000 --> 00:00:05,000\ncozinha\n", encoding="utf-8")
             with patch.object(upload_youtube, "probe_media", return_value=(
                     {"codec_name": "h264", "width": 1080, "height": 1920, "duration": "20"},
-                    {"codec_name": "aac"}, 20.0)), \
+                    {"codec_name": "aac"}, 9.0)), \
                     patch.object(upload_youtube, "assert_media_quality"):
                 with self.assertRaisesRegex(RuntimeError, "1ª linha"):
                     upload_youtube.validate_short(metadata)

@@ -117,7 +117,7 @@ def probe_media(video: Path) -> tuple[dict | None, dict | None, float]:
 
 
 def validate_short(metadata: dict) -> tuple[dict, float]:
-    """Short vertical 1080x1920, até 60 s, narração audível, link de afiliado na 1ª linha."""
+    """Short vertical 1080x1920, até 10 s, narração audível, link de afiliado na 1ª linha."""
     short = metadata.get("short") or {}
     video = Path(str(short.get("video") or ""))
     subtitles = Path(str(short.get("subtitles") or ""))
@@ -134,8 +134,9 @@ def validate_short(metadata: dict) -> tuple[dict, float]:
         raise RuntimeError("Trilha de narração AAC ausente no Short.")
     if float(image.get("duration") or duration) < duration * 0.9:
         raise RuntimeError("Trilha de vídeo do Short mais curta que a narração.")
-    if duration < 8 or duration > 60:
-        raise RuntimeError(f"Duração do Short fora do intervalo (8-60 s): {duration:.1f}s.")
+    from shorts import SHORT_MAX_SECONDS
+    if duration < 4 or duration > SHORT_MAX_SECONDS + 0.5:
+        raise RuntimeError(f"Duração do Short fora do intervalo (4-{SHORT_MAX_SECONDS:.0f} s): {duration:.1f}s.")
     assert_media_quality(video, duration)
     title = str(short.get("title") or "")
     description = str(short.get("description_template") or "")
