@@ -43,6 +43,11 @@ on:
         required: false
         type: choice
         options: ["", "google_trends", "best_selling", "recent"]
+      facebook_test:
+        description: "Teste: publicar o vídeo de teste na página do Facebook (o YouTube segue o dry_run)"
+        required: false
+        type: boolean
+        default: false
       source:
         description: "Origem do disparo (manual ou watchdog)"
         required: false
@@ -69,6 +74,8 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
       YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
       YOUTUBE_UPLOAD_PRIVACY_STATUS: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_public)) && 'public' || 'private' }}
       AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
       GITHUB_TOKEN: ${{ github.token }}
@@ -216,3 +223,15 @@ jobs:
           python video-automation/affiliate/upload_youtube.py \
             --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short \
             --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
+      - name: Post vertical video on the Facebook page (tracking link)
+        # Roda depois do YouTube e nunca derruba a publicação do YouTube.
+        if: ${{ (inputs.dry_run != true || inputs.facebook_test == true) && steps.schedule.outputs.should_publish == 'true' && steps.ledger.outputs.already_published != 'true' }}
+        continue-on-error: true
+        env:
+          RUN_DATE: ${{ steps.schedule.outputs.date }}
+          RUN_SLOT: ${{ steps.schedule.outputs.slot }}
+          FACEBOOK_TEST: ${{ inputs.facebook_test == true && 'true' || 'false' }}
+        run: |
+          extra=""
+          if [ "$FACEBOOK_TEST" = "true" ]; then extra="--test"; fi
+          python video-automation/affiliate/upload_facebook.py --date "$RUN_DATE" --slot "$RUN_SLOT" $extra

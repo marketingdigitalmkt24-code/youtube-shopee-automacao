@@ -82,7 +82,8 @@ def _native_frame(photo_path: Path, framing: int) -> Image.Image:
 
 
 def make_short_slides(product_name: str, keyword: str, photos: list[Path], output_dir: Path,
-                      benefit: str, has_full_video: bool = True, shots: int = 8) -> list[Path]:
+                      benefit: str, has_full_video: bool = True, shots: int = 8,
+                      platform: str = "youtube") -> list[Path]:
     """Cortes rápidos em tela cheia: abre com o nome do produto e fecha com o CTA do link."""
     from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _starburst, _wrap
 
@@ -131,7 +132,10 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             draw.text((268, 189), label, font=pill_font, fill=ORANGE)
 
         if last:
-            cta = "é o primeiro link da descrição" if not has_full_video or index == shots - 1 else "e no vídeo completo do canal"
+            if platform == "facebook":  # no Facebook o link da descrição é clicável
+                cta = "clique no link da descrição"
+            else:
+                cta = "é o primeiro link da descrição" if not has_full_video or index == shots - 1 else "e no vídeo completo do canal"
             cta_font = _font(POPPINS, 38)
             width = draw.textbbox((0, 0), cta, font=cta_font)[2]
             left = (SW - width - 110) // 2
@@ -140,7 +144,7 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             arrow = left + width + 52
             draw.polygon([(arrow, 1600 - 307), (arrow + 36, 1600 - 307), (arrow + 18, 1600 - 275)], fill=YELLOW)
 
-        slide = output_dir / f"short-slide-{index + 1:02d}.jpg"
+        slide = output_dir / f"{'facebook' if platform == 'facebook' else 'short'}-slide-{index + 1:02d}.jpg"
         canvas.save(slide, "JPEG", quality=92, optimize=True)
         slides.append(slide)
     return slides
@@ -152,7 +156,7 @@ def short_product_name(display_name: str, max_words: int = 0) -> str:
 
 
 def build_short_narration(display_name: str, keyword: str, benefit: str = "", has_full_video: bool = True,
-                          max_words: int = 0) -> str:
+                          max_words: int = 0, platform: str = "youtube") -> str:
     """Roteiro de até ~10 s: o quê (produto + categoria) e onde comprar (canal + link).
 
     A categoria (palavra-chave principal) é sempre falada; o benefício longo fica só na tela
@@ -162,8 +166,12 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     keyword = str(keyword or "").strip()
     opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
               else f"Achadinho da Shopee em {keyword}: {name}!")
-    cta = ("Pra comprar, entra no canal e clica no link do vídeo completo!" if has_full_video
-           else "O link pra comprar está na descrição. Entra no canal pra ver mais!")
+    if platform == "facebook":
+        cta = "Clica no link da descrição pra comprar!"
+    elif has_full_video:
+        cta = "Pra comprar, entra no canal e clica no link do vídeo completo!"
+    else:
+        cta = "O link pra comprar está na descrição. Entra no canal pra ver mais!"
     return f"{opener} {cta}"
 
 
@@ -196,6 +204,38 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         "",
         "TRANSPARÊNCIA: este vídeo contém link de afiliado. Podemos receber uma comissão por "
         "compras realizadas pelo link, sem custo adicional para você.",
+        "",
+        tags,
+    ])
+
+
+FACEBOOK_SLOTS = frozenset({1, 3, 5, 7, 9, 11})  # 5 posts/dia: ritmo seguro para a página
+
+
+def slot_posts_facebook(slot: int) -> bool:
+    import os
+
+    override = os.getenv("FACEBOOK_SLOTS", "").strip()
+    if override:
+        return int(slot) in {int(part) for part in re.findall(r"\d+", override)} or int(slot) == 11
+    return int(slot) in FACEBOOK_SLOTS
+
+
+def build_facebook_description(tracking_url: str, display_name: str, keyword: str, benefit: str,
+                               hashtags: str) -> str:
+    """Post do Facebook: link de rastreio clicável no topo e no fim, sem preço nem promessa."""
+    tags = " ".join(dict.fromkeys(hashtags.split()))
+    return "\n".join([
+        f"✨ Achadinho da Shopee: {display_name}",
+        f"🛒 Clique para ver na Shopee: {tracking_url}",
+        "",
+        f"{benefit}".strip(),
+        "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+        "",
+        f"👉 Link: {tracking_url}",
+        "",
+        "Este post contém link de afiliado: podemos receber comissão por compras feitas pelo link, "
+        "sem custo extra para você.",
         "",
         tags,
     ])
