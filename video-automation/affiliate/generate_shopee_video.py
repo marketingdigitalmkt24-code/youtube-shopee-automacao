@@ -590,7 +590,7 @@ SHORT_SUBTITLE_STYLE = (
 
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                         photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
-                        slot: int = 11) -> dict:
+                        slot: int = 11, platform: str = "youtube") -> dict:
     """Gera o Short vertical do mesmo produto (narração própria, até 10 s).
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
@@ -599,11 +599,12 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
                         build_short_title, make_short_slides, shot_count, slot_has_horizontal)
 
     has_full_video = slot_has_horizontal(slot)
-    short_dir = day / f"{stem}-short"
+    label = "facebook" if platform == "facebook" else "short"
+    short_dir = day / f"{stem}-{label}"
     short_dir.mkdir(parents=True, exist_ok=True)
-    audio = short_dir / "short.mp3"
-    subtitles = short_dir / "short.srt"
-    video = day / f"{stem}-short.mp4"
+    audio = short_dir / f"{label}.mp3"
+    subtitles = short_dir / f"{label}.srt"
+    video = day / f"{stem}-{label}.mp4"
 
     def audio_seconds() -> float:
         probe = __import__("subprocess").run(
@@ -617,17 +618,17 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     duration = 0.0
     for max_words, rate in ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")):
         narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
-                                          max_words=max_words)
+                                          max_words=max_words, platform=platform)
         asyncio.run(make_audio(narration, audio, rate=rate))
         duration = audio_seconds()
         if duration <= SHORT_MAX_SECONDS:
             break
     if duration > SHORT_MAX_SECONDS:
         raise RuntimeError(f"Narração do Short acima de {SHORT_MAX_SECONDS:.0f}s ({duration:.1f}s).")
-    print(f"SHORT_NARRATION: {duration:.1f}s | {narration}", flush=True)
+    print(f"{label.upper()}_NARRATION: {duration:.1f}s | {narration}", flush=True)
     build_srt(narration, duration, subtitles)
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
-                               has_full_video=has_full_video, shots=shot_count(duration))
+                               has_full_video=has_full_video, shots=shot_count(duration), platform=platform)
     render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
     return {
@@ -638,6 +639,41 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
         "spoken_keyword": keyword, "video_width": 1080, "video_height": 1920,
         "has_full_video": has_full_video,
     }
+
+
+def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
+                           photos: list[Path], title: str, affiliate_url: str, product: dict,
+                           date: str, slot: int) -> dict | None:
+    """Vídeo vertical do Facebook (fala "clica no link da descrição") com link de rastreio.
+
+    Só é gerado quando a página está configurada (FACEBOOK_PAGE_ID) e o horário posta no
+    Facebook (5 por dia). O link de rastreio leva sub_ids facebook/data/horário para o
+    relatório de conversões da Shopee; o YouTube continua com o link de afiliado de sempre.
+    """
+    from fetch_shopee_products import generate_tracking_link, tracking_sub_ids
+    from shorts import build_facebook_description, slot_posts_facebook
+
+    if not os.getenv("FACEBOOK_PAGE_ID", "").strip() or not slot_posts_facebook(slot):
+        return None
+    sub_ids = tracking_sub_ids("facebook", date, slot)
+    tracking_url = generate_tracking_link(
+        str(product.get("product_url") or ""), sub_ids,
+        os.getenv("SHOPEE_APP_ID", "").strip(), os.getenv("SHOPEE_APP_SECRET", "").strip(),
+    )
+    if not tracking_url:
+        print("FACEBOOK_TRACKING_FALLBACK: usando o link de afiliado sem sub_ids.", flush=True)
+    hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
+    package = build_short_package(day, stem, display_name, keyword, benefit, photos, title,
+                                  affiliate_url, hashtags, slot=slot, platform="facebook")
+    link = tracking_url or affiliate_url
+    package.update({
+        "title": build_display_product_name(display_name)[:90] + " da Shopee",
+        "description": build_facebook_description(link, display_name, keyword, benefit, hashtags),
+        "tracking_url": link, "tracking_sub_ids": sub_ids if tracking_url else [],
+    })
+    package.pop("description_template", None)
+    print(f"FACEBOOK_READY: {package['video']} | link={link}", flush=True)
+    return package
 
 
 def main():
@@ -806,11 +842,13 @@ def main():
     build_srt(narration, duration, subtitles)
     render_story_video(story_slides, audio, subtitles, video, duration)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
+    short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(
-        day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url,
-        hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4),
+        day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url, short_hashtags,
         slot=slot,
     )
+    facebook = build_facebook_package(day, stem, display_name, keyword, benefit, visual_images, title,
+                                      affiliate_url, product, args.date, slot)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
@@ -830,6 +868,7 @@ def main():
         "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
         "short": short,
+        "facebook": facebook,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"SHOPEE_VIDEO_READY: {video}")

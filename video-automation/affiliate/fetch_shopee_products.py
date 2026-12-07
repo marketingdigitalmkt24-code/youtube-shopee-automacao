@@ -440,6 +440,38 @@ def fetch_products(keyword: str, app_id: str, app_secret: str, sort_type: int = 
     raise RuntimeError(f"Falha na API oficial da Shopee: {last_error}")
 
 
+def tracking_sub_ids(platform: str, date: str, slot: int) -> list[str]:
+    """Sub IDs do relatório de conversões da Shopee: plataforma, data e horário."""
+    clean = lambda value: re.sub(r"[^A-Za-z0-9]", "", str(value))[:50]
+    return [clean(platform), clean(f"d{date}"), clean(f"s{int(slot):02d}")]
+
+
+def generate_tracking_link(origin_url: str, sub_ids: list[str], app_id: str, app_secret: str) -> str:
+    """Link curto de afiliado com sub_ids (generateShortLink). "" se a API recusar."""
+    if not str(origin_url).startswith("https://"):
+        return ""
+    query = ("mutation{generateShortLink(input:{originUrl:" + json.dumps(origin_url)
+             + ",subIds:" + json.dumps([s for s in sub_ids if s]) + "}){shortLink}}")
+    payload = json.dumps({"query": query}, separators=(",", ":"))
+    timestamp = int(time.time())
+    try:
+        response = requests.post(ENDPOINT, data=payload.encode("utf-8"), timeout=20, headers={
+            "Content-Type": "application/json",
+            "Authorization": (f"SHA256 Credential={app_id}, Timestamp={timestamp}, "
+                              f"Signature={signature(app_id, timestamp, payload, app_secret)}"),
+        })
+        response.raise_for_status()
+        root = response.json()
+        link = str((((root.get("data") or {}).get("generateShortLink")) or {}).get("shortLink") or "")
+        if root.get("errors") or not link.startswith("https://"):
+            print(f"TRACKING_LINK_FAILED: {str(root.get('errors'))[:160]}")
+            return ""
+        return link
+    except (requests.RequestException, ValueError) as error:
+        print(f"TRACKING_LINK_FAILED: {type(error).__name__}")
+        return ""
+
+
 def _number(value) -> float:
     try:
         return float(value or 0)
