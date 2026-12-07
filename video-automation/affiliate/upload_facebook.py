@@ -109,7 +109,16 @@ def main(argv=None) -> int:
     if release_marker_exists("shopee", args.date, marker):
         print(f"FACEBOOK_SKIP_DUPLICATE: {marker}", flush=True)
         return 0
-    video_id = publish_video(page_id, token, Path(package["video"]), package["title"], package["description"])
+    try:
+        video_id = publish_video(page_id, token, Path(package["video"]), package["title"], package["description"])
+    except RuntimeError as error:
+        hint = ""
+        if any(word in str(error) for word in ("permission", "impersonat", "expired", "Session", "token")):
+            hint = (" Token da página expirado ou sem permissão: gere um token de página que NÃO expira "
+                    "(token de usuário de longa duração -> /me/accounts) com pages_manage_posts, "
+                    "pages_read_engagement e pages_show_list e atualize o secret FACEBOOK_PAGE_TOKEN.")
+        print(f"::error::Facebook não publicou {args.date} slot {args.slot}: {str(error)[:300]}{hint}", flush=True)
+        raise
     permalink = video_permalink(video_id, token)
     upload_release_marker("shopee", args.date, marker, {
         "platform": "facebook", "facebook_video_id": video_id, "permalink": permalink,

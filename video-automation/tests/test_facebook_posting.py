@@ -114,6 +114,18 @@ class FacebookUploadTests(unittest.TestCase):
         self.assertEqual(payload["facebook_video_id"], "777")
         self.assertEqual(payload["tracking_sub_ids"], ["facebook", "d20261207", "s11"])
 
+    def test_expired_token_explains_fix(self):
+        import io
+        from contextlib import redirect_stdout
+        error = RuntimeError("Facebook recusou o vídeo: Any of the pages_read_engagement permission(s) must be granted")
+        out = io.StringIO()
+        with patch.object(upload_facebook, "release_marker_exists", return_value=False), \
+                patch.object(upload_facebook, "publish_video", side_effect=error), redirect_stdout(out):
+            with self.assertRaises(RuntimeError):
+                upload_facebook.main(["--date", "2026-12-07", "--slot", "11"])
+        self.assertIn("::error::", out.getvalue())
+        self.assertIn("FACEBOOK_PAGE_TOKEN", out.getvalue())
+
     def test_duplicate_is_skipped(self):
         with patch.object(upload_facebook, "release_marker_exists", return_value=True), \
                 patch.object(upload_facebook, "publish_video") as publish:
