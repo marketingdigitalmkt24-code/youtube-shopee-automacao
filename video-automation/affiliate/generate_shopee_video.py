@@ -648,7 +648,11 @@ def live_site_url() -> str:
     """Vitrine no GitHub Pages: só entra na descrição quando o site já está no ar."""
     try:
         response = requests.head(DEFAULT_SITE_URL, timeout=8, allow_redirects=True)
-        return DEFAULT_SITE_URL if response.status_code == 200 else ""
+        if response.status_code != 200:
+            return ""
+        # Com domínio próprio configurado no GitHub Pages, o github.io redireciona: usa o domínio final.
+        final = str(getattr(response, "url", "") or DEFAULT_SITE_URL)
+        return final if final.startswith("https://") else DEFAULT_SITE_URL
     except requests.RequestException:
         return ""
 

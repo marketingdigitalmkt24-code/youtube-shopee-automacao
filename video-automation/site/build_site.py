@@ -26,7 +26,22 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "affiliate"))
 
-SITE_URL = os.getenv("SHOPEE_PAGES_URL", "https://marketingdigitalmkt24-code.github.io/youtube-shopee-automacao/")
+PAGES_URL = "https://marketingdigitalmkt24-code.github.io/youtube-shopee-automacao/"
+SITE_URL = os.getenv("SHOPEE_PAGES_URL") or PAGES_URL
+
+
+def resolve_site_url(pages_url: str = PAGES_URL) -> str:
+    """Domínio próprio (ex.: achadinhosnainternet.online) configurado em Settings → Pages faz o
+    github.io redirecionar (301) para ele; nesse caso canonical, sitemap e JSON-LD usam o domínio."""
+    try:
+        response = requests.head(pages_url, timeout=10, allow_redirects=False)
+    except requests.RequestException:
+        return pages_url
+    location = response.headers.get("Location", "") if response.status_code in (301, 302, 308) else ""
+    match = re.match(r"^https?://([^/]+)", location)
+    if not match or match.group(1).endswith("github.io"):
+        return pages_url
+    return f"https://{match.group(1)}/"
 CHANNEL_URL = "https://www.youtube.com/channel/UC3LvNIrhBVC-BLrbQFjNjfA"
 INDEXNOW_KEY = "a6c1f3e98b2d4c7fa1e05d9b8c3f72e4"
 MARKER_RE = re.compile(r"^(?:short-)?(\d{4}-\d{2}-\d{2})-slot-(\d{2})-product-(\d+)\.json$")
@@ -318,6 +333,10 @@ def main(argv=None) -> int:
     parser.add_argument("--ping", action="store_true", help="avisar o IndexNow (Bing) das URLs")
     parser.add_argument("--ping-only", action="store_true", help="só avisar o IndexNow (lê o sitemap gerado)")
     args = parser.parse_args(argv)
+    global SITE_URL
+    if not os.getenv("SHOPEE_PAGES_URL"):
+        SITE_URL = resolve_site_url()
+    print(f"SITE_URL: {SITE_URL}")
     if args.ping_only:
         sitemap = (args.out / "sitemap.xml").read_text(encoding="utf-8")
         ping_indexnow(re.findall(r"<loc>([^<]+)</loc>", sitemap))
