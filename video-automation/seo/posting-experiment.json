@@ -1,5 +1,92 @@
 {
-  "days": {},
+  "days": {
+    "2026-12-01": {
+      "horizontals": 11,
+      "planned": 10,
+      "shorts": 11,
+      "views_now": 397
+    },
+    "2026-12-02": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 772
+    },
+    "2026-12-03": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 458
+    },
+    "2026-12-04": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 98
+    },
+    "2026-12-05": {
+      "age_when_measured": 6,
+      "horizontals": 5,
+      "measured_on": "2026-12-11",
+      "planned": 10,
+      "short_views_d3": 326,
+      "shorts": 10,
+      "views_d3": 338,
+      "views_now": 338,
+      "views_per_video_d3": 22.5
+    },
+    "2026-12-06": {
+      "age_when_measured": 5,
+      "horizontals": 4,
+      "measured_on": "2026-12-11",
+      "planned": 10,
+      "short_views_d3": 128,
+      "shorts": 8,
+      "views_d3": 138,
+      "views_now": 138,
+      "views_per_video_d3": 11.5
+    },
+    "2026-12-07": {
+      "age_when_measured": 4,
+      "horizontals": 5,
+      "measured_on": "2026-12-11",
+      "planned": 10,
+      "short_views_d3": 497,
+      "shorts": 11,
+      "views_d3": 510,
+      "views_now": 510,
+      "views_per_video_d3": 31.9
+    },
+    "2026-12-08": {
+      "age_when_measured": 3,
+      "horizontals": 5,
+      "measured_on": "2026-12-11",
+      "planned": 10,
+      "short_views_d3": 348,
+      "shorts": 10,
+      "views_d3": 356,
+      "views_now": 356,
+      "views_per_video_d3": 23.7
+    },
+    "2026-12-09": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 373
+    },
+    "2026-12-10": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 401
+    },
+    "2026-12-11": {
+      "horizontals": 5,
+      "planned": 10,
+      "shorts": 10,
+      "views_now": 249
+    }
+  },
   "plans": {
     "2026-12-13": {
       "count": 6,
@@ -24,5 +111,43 @@
         9
       ]
     }
+  },
+  "summary": {
+    "arms": {
+      "10": {
+        "days": 2,
+        "mean": 347.0,
+        "views": 694.0
+      },
+      "5": {
+        "days": 0,
+        "mean": null,
+        "views": 0.0
+      },
+      "6": {
+        "days": 0,
+        "mean": null,
+        "views": 0.0
+      },
+      "7": {
+        "days": 0,
+        "mean": null,
+        "views": 0.0
+      },
+      "8": {
+        "days": 1,
+        "mean": 138.0,
+        "views": 138.0
+      },
+      "9": {
+        "days": 0,
+        "mean": null,
+        "views": 0.0
+      }
+    },
+    "best_count": 10,
+    "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
+    "plans_written": [],
+    "updated_at": "2026-12-12T02:20:55+00:00"
   }
 }
