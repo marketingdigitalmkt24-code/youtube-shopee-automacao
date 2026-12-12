@@ -65,7 +65,7 @@
       "short_views_d3": 348,
       "shorts": 10,
       "views_d3": 356,
-      "views_now": 356,
+      "views_now": 357,
       "views_per_video_d3": 23.7
     },
     "2026-12-09": {
@@ -78,13 +78,13 @@
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 401
+      "views_now": 403
     },
     "2026-12-11": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 249
+      "views_now": 260
     }
   },
   "plans": {
@@ -148,6 +148,6 @@
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
     "plans_written": [],
-    "updated_at": "2026-12-12T02:20:55+00:00"
+    "updated_at": "2026-12-12T02:40:54+00:00"
   }
 }
