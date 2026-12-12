@@ -64,6 +64,15 @@ jobs:
         run: |
           for i in $(seq 1 "$CYCLES"); do
             echo "::group::Verificação $i/$CYCLES — $(TZ=America/Sao_Paulo date '+%d/%m %H:%M') Brasília"
+            # Plano do dia sempre atualizado (agenda variável) e análise diária de quantidade.
+            git pull -q --ff-only origin main || echo "::warning::git pull falhou; usando a cópia atual."
+            if [ "$TEST_MODE" != "true" ] && [ "$(TZ=America/Sao_Paulo date +%H)" -ge 3 ]; then
+              since=$(date -u -d '20 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+              runs=$(gh run list --workflow posting-analysis.yml --created ">=$since" --json databaseId --jq length 2>/dev/null || echo 1)
+              if [ "$runs" = "0" ]; then
+                gh workflow run posting-analysis.yml --ref main && echo "POSTING_ANALYSIS_DISPATCHED"
+              fi
+            fi
             args=(watchdog --status-json "$RUNNER_TEMP/monitor-status.json")
             if [ "$TEST_MODE" = "true" ]; then
               args+=(--dry-run)

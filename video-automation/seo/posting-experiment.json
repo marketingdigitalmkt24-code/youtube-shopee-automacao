@@ -1,0 +1,28 @@
+{
+  "days": {},
+  "plans": {
+    "2026-12-13": {
+      "count": 6,
+      "reason": "exploração (0/3 dias desta quantidade)",
+      "slots": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        10
+      ]
+    },
+    "2026-12-14": {
+      "count": 5,
+      "reason": "exploração (0/3 dias desta quantidade)",
+      "slots": [
+        1,
+        3,
+        5,
+        7,
+        9
+      ]
+    }
+  }
+}

@@ -76,12 +76,28 @@ class ChannelConfig:
 
 # --------------------------------------------------------------------------- schedule
 
+def planned_slots(day: str) -> set[int] | None:
+    """Horários do plano diário (agenda variável); None = todos (plano indisponível)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "affiliate"))
+        from daily_plan import plan_for
+        return set(plan_for(day)["slots"])
+    except Exception as error:  # nunca deixar o monitor parar por causa do plano
+        print(f"DAILY_PLAN_UNAVAILABLE: {error}")
+        return None
+
+
 def due_slots(config: ChannelConfig, now: datetime) -> list[dict]:
-    """Horários (hoje e ontem) que já passaram da carência e ainda estão na janela segura."""
+    """Horários (hoje e ontem) que já passaram da carência e ainda estão na janela segura.
+
+    Só entram os horários do plano do dia (agenda variável de quantidade)."""
     now_local = now.astimezone(config.tz)
     result = []
     for day in (now_local.date() - timedelta(days=1), now_local.date()):
+        planned = planned_slots(day.isoformat())
         for slot, hour, minute in config.slot_times():
+            if planned is not None and slot not in planned:
+                continue
             scheduled = datetime(day.year, day.month, day.day, hour, minute, tzinfo=config.tz)
             late = (now_local - scheduled).total_seconds() / 60
             if late < 0:
@@ -103,7 +119,10 @@ def next_slots(config: ChannelConfig, now: datetime, count: int = 3) -> list[str
     upcoming = []
     for offset in (0, 1):
         day = now_local.date() + timedelta(days=offset)
+        planned = planned_slots(day.isoformat())
         for _slot, hour, minute in config.slot_times():
+            if planned is not None and _slot not in planned:
+                continue
             scheduled = datetime(day.year, day.month, day.day, hour, minute, tzinfo=config.tz)
             if scheduled > now_local:
                 upcoming.append(scheduled.strftime("%d/%m %H:%M"))

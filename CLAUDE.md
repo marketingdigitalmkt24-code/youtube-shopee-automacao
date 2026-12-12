@@ -8,8 +8,13 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 - YouTube: "Achadinhos Shopee" (`UC3LvNIrhBVC-BLrbQFjNjfA`). Vídeos de produtos da Shopee com link de afiliado.
 - Objetivo: busca → clique no **link de afiliado na 1ª linha da descrição** → compra.
 - Horários (Brasília): 08:00 09:30 11:00 12:30 14:00 15:30 17:00 18:30 20:00 21:30 — slots 1–10. **Slot 11 = testes.**
-- Agenda diária: **10 Shorts + 5 vídeos horizontais**. Horizontal + Short em 08:00, 11:00, 14:00, 17:00, 20:00
-  (slots 1,3,5,7,9; `HORIZONTAL_SLOTS` em `shorts.py`); nos outros horários só o Short, que ocupa o marcador do horário.
+- Agenda diária **variável** (desde 2026-12-13): cada dia publica de 5 a 10 horários (`daily_plan.py`), nunca a mesma
+  quantidade do dia anterior; horizontal + Short no 1º, 3º, 5º… horário ativo do dia, nos outros só o Short (ocupa o
+  marcador do horário). Agenda cheia (antes do experimento) = 10 Shorts + 5 horizontais em 1,3,5,7,9.
+- Experimento de quantidade: `posting-analysis.yml` (disparado 1x/dia pelo heartbeat) mede as visualizações de cada dia
+  com 3 dias de idade (`seo/posting_analysis.py`), grava `seo/posting-experiment.json` (planos de hoje +2 dias, nunca
+  mudam) e `seo/RELATORIO-QUANTIDADE-shopee.md`. Exploração ≥ 3 dias por quantidade, depois 80% melhor / 20% teste.
+  Publicador e monitor pulam horários fora do plano (`DAILY_PLAN_SKIP`).
 
 ## Pipeline (o que já funciona)
 | Etapa | Arquivo |
@@ -20,11 +25,12 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 | Radar viral (YouTube Agent Skill) | `viral_shorts()` busca Shorts BR do nicho dos últimos 7 dias (`viral_queries`, ordem por views/hora, OAuth do canal, ~600 unidades/dia, só metadados — nunca baixa vídeo de terceiros); link da Shopee na descrição do Short → produto exato (itemId); senão `viral_product_phrase()` extrai o nome do produto do título/descrição e `fetch_viral_products()` cruza com a API da Shopee (título do anúncio com as palavras do produto, ≥ 10 vendas, avaliação ≥ 4,2). Cache diário `radar-viral-v2-AAAA-MM-DD.json` no arquivo do mês. Desligar: `SHOPEE_VIRAL_RADAR=0`. Teste: input `discovery=google_trends` no slot 11. O relatório semanal de SEO lista os Shorts virais |
 | Thumbnail | `thumbnails.py` → `make_shopee_thumbnail()` |
 | Shorts (mesmo produto, vertical 1080x1920) | `shorts.py` + `build_short_package()`; formato "nativo": foto oficial em tela cheia (fundo = mesma foto desfocada), **até 10 s** (`SHORT_MAX_SECONDS`): fala só produto + categoria + "entra no canal e clica no link" (acelera a voz e encurta o nome falado se passar de 10 s), corte seco a cada ~1,25 s (`shot_count`), zoom alternado, nome no 1º corte e "LINK NA DESCRIÇÃO" nos 2 últimos; upload `upload_youtube.py --short` logo após o vídeo principal. Descrição: link de afiliado na 1ª linha, vídeo completo (link clicável) na 2ª. Marcador próprio `short-AAAA-MM-DD-slot-NN-…` nos horários com horizontal; nos horários só de Short o Short usa o marcador do horário (`AAAA-MM-DD-slot-NN-…`) e a 2ª linha da descrição aponta para a lista de vídeos do canal. "Vídeo relacionado" não existe na API → não configurado |
-| Facebook (página) | `upload_facebook.py`, depois dos uploads do YouTube (`continue-on-error`, nunca derruba o YouTube). Secrets `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN`. 5 posts/dia (`FACEBOOK_SLOTS`, padrão 1,3,5,7,9). Vídeo vertical próprio (`build_facebook_package`): fala e mostra "clique no link da descrição". Descrição com **link de rastreio** (`generateShortLink` com sub_ids `facebook`/`dAAAAMMDD`/`sNN`, relatório de conversões da Shopee); YouTube segue com o link de sempre. Marcador `facebook-AAAA-MM-DD-slot-NN-…` (teste: `test-facebook-…`). Teste real: input `facebook_test=true` com `dry_run=true` (publica só no Facebook) |
+| Facebook (página) | `upload_facebook.py`, depois dos uploads do YouTube (`continue-on-error`, nunca derruba o YouTube). Secrets `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN`. posta nos horários com horizontal do dia (3–5/dia; `FACEBOOK_SLOTS` fixa outros). Vídeo vertical próprio (`build_facebook_package`): fala e mostra "clique no link da descrição". Descrição com **link de rastreio** (`generateShortLink` com sub_ids `facebook`/`dAAAAMMDD`/`sNN`, relatório de conversões da Shopee); YouTube segue com o link de sempre. Marcador `facebook-AAAA-MM-DD-slot-NN-…` (teste: `test-facebook-…`). Teste real: input `facebook_test=true` com `dry_run=true` (publica só no Facebook) |
 | Upload | `upload_youtube.py` (idempotência por horário: `YOUTUBE_SKIP_SLOT_ALREADY_PUBLISHED`) |
 | Agenda | `.github/workflows/youtube-shopee.yml` (crons por horário, aceita até 60 min de atraso) |
 | Monitor | `shopee-publication-watchdog.yml` + `video-automation/monitor/channel.json` (recupera até 240 min, máx. 3 tentativas) |
 | SEO contínuo | `seo-review.yml` → `video-automation/seo/learnings-shopee.json` |
+| Vitrine Google (GitHub Pages) | job `site` em `posting-analysis.yml` → `video-automation/site/build_site.py`: página por produto (vídeo incorporado, texto, link `rel=sponsored`, JSON-LD `VideoObject` + breadcrumb), páginas por categoria, `sitemap.xml` com extensão de vídeo, `robots.txt`, IndexNow (Bing). Dados: campo `site` dos marcadores do ledger. URL: https://marketingdigitalmkt24-code.github.io/youtube-shopee-automacao/ (entra na descrição do YouTube só quando está no ar). Search Console: var `GOOGLE_SITE_VERIFICATION` |
 
 ### Estilo da thumbnail (exclusivo deste canal)
 Laranja Shopee com raios e pontos, selo amarelo "ACHADINHO SHOPEE!", **foto oficial do produto** como destaque
@@ -33,7 +39,8 @@ categoria e "LINK NA DESCRIÇÃO". **Nunca desenhar preço nem promessa** (preç
 
 ### SEO deste canal
 Título: produto + "da Shopee" + gancho A/B + `| categoria`. Descrição: link de afiliado na 1ª linha, palavra-chave na 2ª,
-link repetido no fim, até 4 hashtags. Tags do autocomplete filtradas. Sem afirmações que o anúncio não comprove.
+"PERGUNTAS FREQUENTES" (onde comprar / vale a pena / preço → sempre "confira no anúncio"), "Buscas relacionadas" do
+autocomplete, link repetido no fim, até 4 hashtags. Tags do autocomplete filtradas. Sem afirmações que o anúncio não comprove.
 
 ### Regras que não podem quebrar
 1. Um vídeo por data+horário (nunca checar duplicidade só por produto).
