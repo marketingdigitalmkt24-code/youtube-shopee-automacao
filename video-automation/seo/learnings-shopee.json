@@ -1,139 +1,158 @@
 {
   "channel": "shopee",
-  "generated_at": "2026-12-04T07:53:04+00:00",
-  "videos_analyzed": 37,
+  "generated_at": "2026-12-11T05:50:33+00:00",
+  "videos_analyzed": 140,
   "boost_terms": {
-    "online": 1.5,
-    "compras": 1.5,
-    "comprar": 0.959,
-    "antes": 0.959,
-    "veja": 0.959,
-    "shorts": 0.788,
+    "feminina": 1.5,
+    "moda": 1.5,
+    "boa": 1.5,
+    "spray": 1.5,
+    "itens": 1.5,
+    "colocar": 1.5,
+    "anti": 1.285,
+    "infantil": 1.226,
+    "protetor": 1.123,
+    "mesa": 1.111,
+    "casas": 1.086,
+    "macho": 1.0,
+    "modesta": 1.0,
+    "fitness": 1.0,
+    "masculina": 1.0,
+    "sandalia": 1.0,
+    "moveis": 1.0,
+    "torneira": 1.0,
+    "tinta": 1.0,
+    "funciona": 0.95,
+    "direto": 0.923,
+    "croche": 0.856,
+    "montar": 0.786,
+    "led": 0.75,
+    "papete": 0.75,
+    "babuche": 0.75,
+    "enxoval": 0.75,
+    "instalar": 0.75,
+    "frizz": 0.75,
+    "cabelo": 0.75,
+    "maza": 0.75,
+    "esmalte": 0.75,
+    "ferrugem": 0.75,
+    "brasilux": 0.75,
     "gaveta": 0.75,
-    "casas": 0.75,
-    "organizacao": 0.75,
     "roupas": 0.75,
-    "itens": 0.75,
-    "produtos": 0.648,
-    "pena": 0.201,
-    "vale": 0.201,
-    "achadinhos": 0.185
+    "impermeavel": 0.749,
+    "achadinho": 0.737,
+    "facil": 0.722,
+    "toalha": 0.705
   },
   "weak_terms": {
+    "fio": -1.0,
+    "serum": -1.0,
+    "100ml": -1.0,
+    "bom": -1.0,
+    "vonder": -1.0,
+    "alta": -1.0,
     "kit": -1.0,
-    "casa": -1.0,
-    "roupa": -1.0,
-    "quarto": -1.0,
-    "beleza": -1.0,
-    "cozinha": -1.0,
-    "banheiro": -1.0,
-    "2026": -1.0,
+    "fazer": -1.0,
+    "inox": -1.0,
+    "bebes": -1.0,
+    "criancas": -1.0,
+    "higiene": -1.0,
     "bolsa": -1.0,
-    "achadinho": -0.997,
-    "ferramentas": -0.833,
-    "completo": -0.667,
-    "maleta": -0.667,
-    "croche": -0.667,
-    "personalizada": -0.667,
-    "nao": -0.5,
-    "profissional": -0.5,
-    "fio": -0.5,
-    "inox": -0.404
+    "bebe": -1.0,
+    "digital": -1.0,
+    "garrafa": -1.0,
+    "efeito": -1.0,
+    "barato": -1.0,
+    "vender": -1.0,
+    "porta": -1.0
   },
   "hook_scores": {
     "vale a pena?": {
-      "videos": 17,
-      "views_per_day": 6.915
+      "videos": 23,
+      "views_per_day": 5.607
     },
     "veja antes de comprar": {
-      "videos": 13,
-      "views_per_day": 27.796
+      "videos": 80,
+      "views_per_day": 4.01
     },
     "achadinho da Shopee": {
-      "videos": 7,
-      "views_per_day": 7.165
+      "videos": 37,
+      "views_per_day": 9.573
     }
   },
   "top_videos": [
     {
+      "id": "Dk46oMSn3ck",
+      "title": "Sandália Babuche Plataforma Papete da Shopee: vale a pena? | moda #shorts",
+      "views": 95,
+      "views_per_day": 78.199,
+      "engagement": 0.0
+    },
+    {
+      "id": "Vl6kBoznMw4",
+      "title": "Achadinho da Shopee: Protetor de Portão Varias Cores (Tam: 50 | beleza #shorts",
+      "views": 132,
+      "views_per_day": 74.205,
+      "engagement": 0.0152
+    },
+    {
       "id": "Hp_W03i3JRY",
       "title": "1/2/3 Forro Antiderrapante Para Gaveta da Shopee: veja antes de comprar | organização #shorts",
-      "views": 586,
-      "views_per_day": 325.311,
-      "engagement": 0.0085
+      "views": 594,
+      "views_per_day": 68.148,
+      "engagement": 0.0084
     },
     {
-      "id": "2dt5L-6MQkU",
-      "title": "Torneira Inox Prata/Preto Com Chuveiro da Shopee: vale a pena? | cozinha #shorts",
-      "views": 166,
-      "views_per_day": 59.26,
+      "id": "pL_UJbY9UG4",
+      "title": "TINTA DIRETO NA FERRUGEM ESM. SINT da Shopee: veja antes de comprar | achadinhos shopee #shorts",
+      "views": 150,
+      "views_per_day": 53.992,
+      "engagement": 0.0133
+    },
+    {
+      "id": "4txM1MzBHPs",
+      "title": "Achadinho da Shopee: Faca de Frutas Faca Cutelo Churrasco Carne | cozinha #shorts",
+      "views": 88,
+      "views_per_day": 51.266,
       "engagement": 0.0
     },
     {
-      "id": "2577FB1rytk",
-      "title": "Achadinho da Shopee: Capa Celular Bolsa Case A Prova D'água | celulares e acessórios #shorts",
-      "views": 69,
-      "views_per_day": 23.298,
+      "id": "X3v2Qpeq0N0",
+      "title": "Achadinho da Shopee: Touca Nero Anti Frizz para Dormir e Alisar | achadinhos shopee #shorts",
+      "views": 112,
+      "views_per_day": 50.526,
+      "engagement": 0.0089
+    },
+    {
+      "id": "EId2UUkTSZI",
+      "title": "Achadinho da Shopee: Toalha de Mesa Térmica Impermeável | cozinha #shorts",
+      "views": 182,
+      "views_per_day": 44.739,
+      "engagement": 0.0055
+    },
+    {
+      "id": "Lrp-apEcwmQ",
+      "title": "Achadinho da Shopee: Kit Saco de Lixo Perfumado Lavanda Anti | cozinha #shorts",
+      "views": 250,
+      "views_per_day": 32.388,
+      "engagement": 0.008
+    },
+    {
+      "id": "Tj_5iLHVU_o",
+      "title": "Sandalia Chinelo Feminino Plataforma da Shopee: veja antes de comprar | moda #shorts",
+      "views": 98,
+      "views_per_day": 27.299,
       "engagement": 0.0
     },
     {
-      "id": "riYoH0cozso",
-      "title": "Camiseta Sandy e Junior Estampa S J 2027 da Shopee: vale a pena? | moda #shorts",
-      "views": 57,
-      "views_per_day": 19.895,
-      "engagement": 0.0
-    },
-    {
-      "id": "-3fS97B1e2k",
-      "title": "Controle Tv Compatível com Samsung Botões da Shopee: vale a pena? | celulares e acessórios #shorts",
-      "views": 20,
-      "views_per_day": 15.372,
-      "engagement": 0.05
-    },
-    {
-      "id": "z51mhPc0b_I",
-      "title": "Avião A Jato De Combate De Espuma da Shopee: vale a pena? | cozinha #shorts",
-      "views": 32,
-      "views_per_day": 13.896,
-      "engagement": 0.0
-    },
-    {
-      "id": "pdL4Lg71dH4",
-      "title": "Achadinho da Shopee: Livro Livro pavimento | papelaria #shorts",
-      "views": 25,
-      "views_per_day": 13.409,
-      "engagement": 0.0
-    },
-    {
-      "id": "3zytsRaQuwI",
-      "title": "Parafusadeira Furadeira 1X Bateria 25V da Shopee: veja antes de comprar | ferramentas #shorts",
-      "views": 14,
-      "views_per_day": 10.253,
-      "engagement": 0.0
-    },
-    {
-      "id": "lsyWS4MOmeU",
-      "title": "MEGA HIDRATAÇÃO OURO MARROQUINO EFEITO da Shopee: veja antes de comprar | achadinhos shopee #shorts",
-      "views": 12,
-      "views_per_day": 7.454,
-      "engagement": 0.0
-    },
-    {
-      "id": "q7fJMMQN-zM",
-      "title": "Achadinho da Shopee: Revista Manequim Vanessa Giácomo linda na | achadinhos shopee #shorts",
-      "views": 10,
-      "views_per_day": 5.962,
-      "engagement": 0.0
+      "id": "lugjRxg6plc",
+      "title": "Torneira De Cozinha Gourmet Alça Única da Shopee: veja antes de comprar | cozinha #shorts",
+      "views": 140,
+      "views_per_day": 24.495,
+      "engagement": 0.0071
     }
   ],
   "low_videos": [
-    {
-      "id": "G2ksnAofy9M",
-      "title": "Mini Craque Everton Ribeiro Campeão da Shopee: veja antes de comprar | achadinhos shopee #shorts",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
     {
       "id": "gnPJngVhxj4",
       "title": "Celimax The Vita A Retinal Shot Tightening da Shopee: vale a pena? | beleza #shorts",
@@ -184,26 +203,155 @@
       "engagement": 0.0
     },
     {
-      "id": "sreUQ1_pY-c",
-      "title": "Camiseta Sandy e Junior Estampa S J 2027 da Shopee: vale a pena? | moda",
-      "views": 1,
-      "views_per_day": 0.349,
+      "id": "BDGL0qIDEnA",
+      "title": "Bomba de Ar Calibrador Digital Portátil da Shopee: veja antes de comprar | achadinhos shopee",
+      "views": 0,
+      "views_per_day": 0.0,
       "engagement": 0.0
     },
     {
-      "id": "fbrir4TjOZ8",
-      "title": "Kit 3 Saquinhos Maternidade Viagem da Shopee: veja antes de comprar | organização",
-      "views": 1,
-      "views_per_day": 0.365,
+      "id": "mo6k4GLK46U",
+      "title": "Óleo Finalizador Óleo Extraordinário, Anti da Shopee: veja antes de comprar | beleza #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "aCvaZY3od54",
+      "title": "Faixas De Renda De Futebol Selênio , Capas da Shopee: veja antes de comprar | achadinhos shopee",
+      "views": 0,
+      "views_per_day": 0.0,
       "engagement": 0.0
     }
   ],
   "recommendations": [
     "Títulos longos (>70) estão trazendo mais visualizações por dia.",
-    "Termos que puxam audiência (priorizados nas tags e na escolha de buscas): online, compras, comprar, antes, veja, shorts, gaveta, casas, organizacao, roupas.",
-    "Termos abaixo da média (perdem prioridade): kit, casa, roupa, quarto, beleza, cozinha, banheiro, 2026.",
-    "Gancho de título com melhor resultado: “veja antes de comprar”."
+    "Termos que puxam audiência (priorizados nas tags e na escolha de buscas): feminina, moda, boa, spray, itens, colocar, anti, infantil, protetor, mesa.",
+    "Termos abaixo da média (perdem prioridade): fio, serum, 100ml, bom, vonder, alta, kit, fazer.",
+    "Gancho de título com melhor resultado: “achadinho da Shopee”."
   ],
-  "median_views_per_day": 1.465,
-  "mean_views_per_day": 14.299
+  "median_views_per_day": 0.655,
+  "mean_views_per_day": 5.742,
+  "viral_references": [
+    {
+      "video_id": "Y8Bc5qyRJ6I",
+      "title": "Agora como pão fresquinho toda manha!",
+      "channel_title": "Achadinhos Nacionais (BR)",
+      "views": 302915,
+      "views_per_hour": 5148.2,
+      "product": "pão fresquinho"
+    },
+    {
+      "video_id": "H6EPg6L3w-c",
+      "title": "DÊ ADEUS AO FERRUGEM  #achadinhos #shopee #dicas",
+      "channel_title": "Especialista Utilitário ",
+      "views": 206147,
+      "views_per_hour": 2269.4,
+      "product": ""
+    },
+    {
+      "video_id": "GLqP0fFxqZ4",
+      "title": "DEIXE SUA COZINHA MAIS BONITA  #achadinhos #shopee #dicas",
+      "channel_title": "Especialista Utilitário ",
+      "views": 238990,
+      "views_per_hour": 1872.7,
+      "product": ""
+    },
+    {
+      "video_id": "kw9L30C9c5c",
+      "title": "Rasteirinha Feminina Linda e Confortável! O Achadinho que Você Precisa 🌻 #Shorts",
+      "channel_title": "Vitrine Delas",
+      "views": 95703,
+      "views_per_hour": 1793.8,
+      "product": "rasteirinha feminina"
+    },
+    {
+      "video_id": "9KvvPT-Oo0Q",
+      "title": "SEU SOFÁ PROTEGIDO E SEU PET CONFORTÁVVEL  #achadinhos #shopee #dicas",
+      "channel_title": "Especialista Utilitário ",
+      "views": 54128,
+      "views_per_hour": 1263.5,
+      "product": "sofá protegido"
+    },
+    {
+      "video_id": "XPSIhop9WI0",
+      "title": "Essa frigideira elétrica é uma delicia para fritar carne!",
+      "channel_title": "Achadinhos Nacionais (BR)",
+      "views": 52894,
+      "views_per_hour": 947.3,
+      "product": "delicia para fritar carne"
+    },
+    {
+      "video_id": "iEm1S0JkrLg",
+      "title": "LINDA E CONFORTÁVEL  #achadinhos #shopee #dicas",
+      "channel_title": "Especialista Utilitário ",
+      "views": 122970,
+      "views_per_hour": 816.6,
+      "product": ""
+    },
+    {
+      "video_id": "8tbBFu4hU8o",
+      "title": "Essa sapateira proteje os calcados da poeira e humidade",
+      "channel_title": "Achadinhos Nacionais (BR)",
+      "views": 109347,
+      "views_per_hour": 706.2,
+      "product": "sapateira proteje"
+    },
+    {
+      "video_id": "YjA9pCAu6rw",
+      "title": "CLIQUE AQUI 👇🏻👇🏻 #achadinhos #shopee #modaevangelicafeminina",
+      "channel_title": "Jeito da Jo",
+      "views": 12568,
+      "views_per_hour": 704.5,
+      "product": ""
+    },
+    {
+      "video_id": "-D10AvU8PZo",
+      "title": "15 INUTILIDADES DA SHOPEE QUE TODA COZINHA DEVERIA TER!",
+      "channel_title": "AcheiePeguei Oficial",
+      "views": 9574,
+      "views_per_hour": 604.6,
+      "product": ""
+    },
+    {
+      "video_id": "ZlOrkH2_-oA",
+      "title": "Coisas da Shopee que deixam o banheiro com cara de hotel 🛁 #Shorts",
+      "channel_title": "Nina Achadinhos",
+      "views": 19690,
+      "views_per_hour": 567.9,
+      "product": ""
+    },
+    {
+      "video_id": "t8JK2CUQQm0",
+      "title": "8 COISAS DE RICO QUE COMPREI NA SHOPEE!",
+      "channel_title": "AcheiePeguei Oficial",
+      "views": 19860,
+      "views_per_hour": 524.8,
+      "product": ""
+    },
+    {
+      "video_id": "Nw9jDU_qFIc",
+      "title": "O chaveiro livrinho mais perfeito do BTS na Shopee! 🥹💜 #bts #army #shopee #achadinhos #btsmerch",
+      "channel_title": "BTS army achados 💜",
+      "views": 15141,
+      "views_per_hour": 478.6,
+      "product": "chaveiro livrinho"
+    },
+    {
+      "video_id": "xxtLxrxpw8Q",
+      "title": "Climatizador portátil #achadinhos #dicas #shopee",
+      "channel_title": "Jeito da Jo",
+      "views": 26968,
+      "views_per_hour": 474.5,
+      "product": "climatizador portátil"
+    },
+    {
+      "video_id": "Tv0dDgHHDzw",
+      "title": "A SOLUÇÃO PRA SUA COZINHA   #achadinhos #shopee #dicas",
+      "channel_title": "Especialista Utilitário ",
+      "views": 27326,
+      "views_per_hour": 408.8,
+      "product": ""
+    }
+  ]
 }
