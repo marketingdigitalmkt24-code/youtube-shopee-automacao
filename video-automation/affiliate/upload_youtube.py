@@ -234,6 +234,9 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
                 raise
             time.sleep(5 * (attempt + 1))
     verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
+    if privacy_status == "public":
+        from playlists import add_to_category_playlist
+        add_to_category_playlist(youtube, video_id, str(metadata.get("primary_keyword") or ""))
     linked = f"vídeo completo: https://youtu.be/{main_video_id}" if main_video_id else "horário só de Short"
     print(f"YOUTUBE_SHORT_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/shorts/{video_id} | {linked}",
           flush=True)
@@ -271,7 +274,8 @@ def youtube_client(channel: str):
         token_uri="https://oauth2.googleapis.com/token",
         client_id=client_id,
         client_secret=client_secret,
-        scopes=SCOPES,
+        # Sem "scopes": o token de acesso recebe todos os escopos concedidos ao refresh token
+        # (upload, leitura e, se autorizado, youtube.force-ssl para playlists).
     )
     credentials.refresh(Request())
     return build("youtube", "v3", credentials=credentials, cache_discovery=False)
@@ -470,6 +474,9 @@ def main():
     # Registrado antes da verificação: se ela falhar, um novo disparo não reenvia o vídeo.
     verify_uploaded_video(youtube, video_id, channel_id, privacy_status)
     print(f"YOUTUBE_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/watch?v={video_id}", flush=True)
+    if privacy_status == "public":
+        from playlists import add_to_category_playlist
+        add_to_category_playlist(youtube, video_id, str(metadata.get("primary_keyword") or ""))
     if not thumbnail_ok:
         print("YOUTUBE_PUBLISHED_WITHOUT_CUSTOM_THUMBNAIL: publicação concluída e protegida contra duplicidade.", flush=True)
     return 0

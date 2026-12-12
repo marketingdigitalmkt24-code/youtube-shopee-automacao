@@ -32,9 +32,14 @@ jobs:
         with:
           python-version: "3.11"
       - name: Instalar dependências
-        run: pip install "requests>=2.31"
+        run: pip install "requests>=2.31" "Pillow>=10" google-api-python-client google-auth
       - name: Medir visualizações por dia e planejar os próximos dias
         run: python video-automation/seo/posting_analysis.py
+      - name: Colocar vídeos antigos nas playlists por categoria (15/dia)
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python video-automation/seo/playlist_backfill.py
       - name: Salvar experimento na main
         run: |
           git config user.name "posting-analysis-bot"
@@ -58,6 +63,9 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
