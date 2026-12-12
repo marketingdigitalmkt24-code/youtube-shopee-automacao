@@ -225,3 +225,20 @@ class AnalyticsReportTests(unittest.TestCase):
         text = posting_analysis.report_markdown(experiment, "2026-12-12")
         self.assertIn("Feed do Shorts | 250 | 83.3%", text)
         self.assertIn("| 2026-12-11 | 300 | 40 | 2 |", text)
+
+
+class CustomDomainTests(unittest.TestCase):
+    def head(self, status, location=""):
+        class Response:
+            status_code = status
+            headers = {"Location": location}
+        return Response()
+
+    def test_redirect_to_custom_domain_is_used(self):
+        with patch.object(build_site.requests, "head",
+                          return_value=self.head(301, "https://achadinhosnainternet.online/youtube-shopee-automacao/")):
+            self.assertEqual(build_site.resolve_site_url(), "https://achadinhosnainternet.online/")
+
+    def test_without_custom_domain_keeps_github_pages(self):
+        with patch.object(build_site.requests, "head", return_value=self.head(200)):
+            self.assertEqual(build_site.resolve_site_url(), build_site.PAGES_URL)
