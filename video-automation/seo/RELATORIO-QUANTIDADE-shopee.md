@@ -1,6 +1,6 @@
 # Experimento de quantidade de posts por dia — Achadinhos Shopee
 
-Atualizado em 2026-12-12T02:40:54+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
+Atualizado em 2026-12-12T02:45:07+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
 
 **Melhor quantidade até agora: 10 Shorts por dia.**
 
@@ -28,7 +28,7 @@ Atualizado em 2026-12-12T02:40:54+00:00. Método: visualizações de todos os v�
 | Data | Planejado | Shorts | Horizontais | Views agora | Views com 3 dias |
 |---|---|---|---|---|---|
 | 2026-12-11 | 10 | 10 | 5 | 260 | — |
-| 2026-12-10 | 10 | 10 | 5 | 403 | — |
+| 2026-12-10 | 10 | 10 | 5 | 404 | — |
 | 2026-12-09 | 10 | 10 | 5 | 373 | — |
 | 2026-12-08 | 10 | 10 | 5 | 357 | 356 |
 | 2026-12-07 | 10 | 11 | 5 | 510 | 510 |

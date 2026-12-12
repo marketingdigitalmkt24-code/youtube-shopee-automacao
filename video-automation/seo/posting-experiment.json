@@ -78,7 +78,7 @@
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 403
+      "views_now": 404
     },
     "2026-12-11": {
       "horizontals": 5,
@@ -148,6 +148,6 @@
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
     "plans_written": [],
-    "updated_at": "2026-12-12T02:40:54+00:00"
+    "updated_at": "2026-12-12T02:45:07+00:00"
   }
 }
