@@ -71,6 +71,9 @@ def add_to_category_playlist(youtube, video_id: str, category: str, cache: dict[
         return playlist_id
     except Exception as error:  # escopo ausente, cota, rede: só avisa
         text = str(error)
+        if "409" in text and "already exists" in text:  # já estava na playlist
+            print(f"YOUTUBE_PLAYLIST_OK: {video_id} já estava em {playlist_title(category)}", flush=True)
+            return (cache or {}).get(playlist_title(category), "ok")
         hint = " (gere o refresh token com o escopo youtube.force-ssl)" if "insufficient" in text.lower() else ""
         print(f"YOUTUBE_PLAYLIST_SKIPPED: {video_id}: {text[:160]}{hint}", flush=True)
         return ""
