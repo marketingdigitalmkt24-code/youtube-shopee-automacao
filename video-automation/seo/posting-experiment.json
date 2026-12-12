@@ -1,11 +1,6 @@
 {
   "analytics": {
     "daily": {
-      "2026-11-13": {
-        "minutes": 0,
-        "subscribers": 0,
-        "views": 0
-      },
       "2026-11-14": {
         "minutes": 0,
         "subscribers": 0,
@@ -137,7 +132,7 @@
         "views": 523
       }
     },
-    "period": "2026-11-13 a 2026-12-10",
+    "period": "2026-11-14 a 2026-12-11",
     "traffic": [
       {
         "name": "Feed do Shorts",
@@ -259,10 +254,15 @@
       "views_per_video_d3": 23.7
     },
     "2026-12-09": {
+      "age_when_measured": 3,
       "horizontals": 5,
+      "measured_on": "2026-12-12",
       "planned": 10,
+      "short_views_d3": 372,
       "shorts": 10,
-      "views_now": 373
+      "views_d3": 373,
+      "views_now": 373,
+      "views_per_video_d3": 24.9
     },
     "2026-12-10": {
       "horizontals": 5,
@@ -305,9 +305,9 @@
   "summary": {
     "arms": {
       "10": {
-        "days": 2,
-        "mean": 347.0,
-        "views": 694.0
+        "days": 3,
+        "mean": 355.7,
+        "views": 1067.0
       },
       "5": {
         "days": 0,
@@ -338,6 +338,6 @@
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
     "plans_written": [],
-    "updated_at": "2026-12-12T02:55:12+00:00"
+    "updated_at": "2026-12-12T03:15:20+00:00"
   }
 }
