@@ -118,7 +118,11 @@ def analytics_overview(token: str, today: str, days: int = 28) -> dict:
     def report(**params) -> list[list]:
         response = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", timeout=30,
                                 headers={"Authorization": f"Bearer {token}"}, params={**base, **params})
-        response.raise_for_status()
+        if response.status_code >= 400:
+            reason = response.text[:300].replace("\n", " ")
+            hint = (" -> ative a 'YouTube Analytics API' no Google Cloud do OAuth"
+                    if "accessNotConfigured" in reason or "SERVICE_DISABLED" in reason else "")
+            raise RuntimeError(f"HTTP {response.status_code}: {reason}{hint}")
         return response.json().get("rows") or []
 
     daily = report(metrics="views,estimatedMinutesWatched,subscribersGained", dimensions="day", sort="day")
