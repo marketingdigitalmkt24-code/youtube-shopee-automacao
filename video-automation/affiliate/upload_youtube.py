@@ -156,7 +156,7 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
 
     short, duration = validate_short(metadata)
     # Horário só de Short: o Short É o vídeo do horário (ocupa o marcador do horário).
-    standalone = not slot_has_horizontal(args.slot)
+    standalone = not slot_has_horizontal(args.slot, args.date)
     print(f"SHORT_READY: {Path(short['video']).name} | {short['title']} | duration={duration:.1f}s", flush=True)
     privacy_status = args.privacy_status or os.getenv("YOUTUBE_UPLOAD_PRIVACY_STATUS", "private").strip().lower()
     if privacy_status not in {"private", "public"}:
@@ -219,6 +219,7 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
         "channel": args.channel, "channel_id": channel_id, "video_id": video_id,
         "format": "short", "main_video_id": main_video_id or None, "standalone": standalone, "date": args.date, "slot": args.slot,
         "content_id": content_id, "title": short["title"], "privacy_status": privacy_status,
+        "site": site_entry(metadata),
         "marker_name": marker_name, "url": f"https://www.youtube.com/shorts/{video_id}",
         "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "github_run": os.getenv("GITHUB_RUN_ID", ""),
@@ -237,6 +238,17 @@ def upload_short(args, sidecar: Path, metadata: dict) -> int:
     print(f"YOUTUBE_SHORT_{privacy_status.upper()}_UPLOAD_OK: https://www.youtube.com/shorts/{video_id} | {linked}",
           flush=True)
     return 0
+
+
+def site_entry(metadata: dict) -> dict:
+    """Dados para a vitrine do GitHub Pages (página do produto com o vídeo e o link)."""
+    return {
+        "name": metadata.get("display_product_name") or metadata.get("title"),
+        "category": metadata.get("primary_keyword"),
+        "affiliate_url": metadata.get("affiliate_url"),
+        "summary": str(metadata.get("description") or "")[:1500],
+        "tags": list(metadata.get("tags") or [])[:12],
+    }
 
 
 def remember_main_video_id(sidecar: Path, metadata: dict, video_id: str) -> None:
@@ -376,7 +388,7 @@ def main():
         return 0
     from shorts import slot_has_horizontal
 
-    if not slot_has_horizontal(args.slot):
+    if not slot_has_horizontal(args.slot, args.date):
         # Agenda: 5 vídeos horizontais + 10 Shorts por dia. Este horário publica só o Short.
         print(f"YOUTUBE_HORIZONTAL_SKIPPED: horário {args.slot} é só de Short.", flush=True)
         return 0
@@ -439,6 +451,7 @@ def main():
         "content_id": content_id,
         "title": metadata["title"],
         "privacy_status": privacy_status,
+        "site": site_entry(metadata),
         "marker_name": marker_name,
         "url": f"https://www.youtube.com/watch?v={video_id}",
         "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

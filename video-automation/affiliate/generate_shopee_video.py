@@ -590,7 +590,7 @@ SHORT_SUBTITLE_STYLE = (
 
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                         photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
-                        slot: int = 11, platform: str = "youtube") -> dict:
+                        slot: int = 11, platform: str = "youtube", date: str = "") -> dict:
     """Gera o Short vertical do mesmo produto (narração própria, até 10 s).
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
@@ -598,7 +598,7 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     from shorts import (SHORT_MAX_SECONDS, build_short_description, build_short_narration,
                         build_short_title, make_short_slides, shot_count, slot_has_horizontal)
 
-    has_full_video = slot_has_horizontal(slot)
+    has_full_video = slot_has_horizontal(slot, date)
     label = "facebook" if platform == "facebook" else "short"
     short_dir = day / f"{stem}-{label}"
     short_dir.mkdir(parents=True, exist_ok=True)
@@ -641,6 +641,18 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     }
 
 
+DEFAULT_SITE_URL = "https://marketingdigitalmkt24-code.github.io/youtube-shopee-automacao/"
+
+
+def live_site_url() -> str:
+    """Vitrine no GitHub Pages: só entra na descrição quando o site já está no ar."""
+    try:
+        response = requests.head(DEFAULT_SITE_URL, timeout=8, allow_redirects=True)
+        return DEFAULT_SITE_URL if response.status_code == 200 else ""
+    except requests.RequestException:
+        return ""
+
+
 def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                            photos: list[Path], title: str, affiliate_url: str, product: dict,
                            date: str, slot: int) -> dict | None:
@@ -653,7 +665,7 @@ def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str
     from fetch_shopee_products import generate_tracking_link, tracking_sub_ids
     from shorts import build_facebook_description, slot_posts_facebook
 
-    if not os.getenv("FACEBOOK_PAGE_ID", "").strip() or not slot_posts_facebook(slot):
+    if not os.getenv("FACEBOOK_PAGE_ID", "").strip() or not slot_posts_facebook(slot, date):
         return None
     sub_ids = tracking_sub_ids("facebook", date, slot)
     tracking_url = generate_tracking_link(
@@ -664,7 +676,7 @@ def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str
         print("FACEBOOK_TRACKING_FALLBACK: usando o link de afiliado sem sub_ids.", flush=True)
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title,
-                                  affiliate_url, hashtags, slot=slot, platform="facebook")
+                                  affiliate_url, hashtags, slot=slot, platform="facebook", date=date)
     link = tracking_url or affiliate_url
     package.update({
         "title": build_display_product_name(display_name)[:90] + " da Shopee",
@@ -798,6 +810,22 @@ def main():
     if site_url.startswith("https://"):
         description_parts.extend(["", "Mais achadinhos:", site_url])
 
+    # SEO (YouTube + Google): perguntas que as pessoas buscam e variações reais do autocomplete.
+    # Só respostas que o anúncio comprova (onde comprar / o que conferir); nada de preço ou promessa.
+    related = [q for q in suggestions if q.casefold() != display_name.casefold()][:5]
+    description_parts.extend([
+        "",
+        "PERGUNTAS FREQUENTES",
+        f"Onde comprar {display_name}? No link oficial da Shopee no início desta descrição.",
+        f"{display_name} vale a pena? Veja as fotos do anúncio no vídeo e confira avaliações, medidas e o que acompanha antes de decidir.",
+        f"Qual o preço de {display_name}? O preço muda com frequência: confira o valor atualizado direto na Shopee pelo link.",
+    ])
+    if related:
+        description_parts.extend(["", "Buscas relacionadas: " + " · ".join(related)])
+    if not site_url:
+        site_url = live_site_url()
+    if site_url.startswith("https://") and "Mais achadinhos:" not in description_parts:
+        description_parts.extend(["", "Mais achadinhos:", site_url])
     description_parts.extend([
         "",
         "Antes de comprar, confira as informações, avaliações do vendedor, frete e prazo de entrega no anúncio oficial.",
@@ -845,7 +873,7 @@ def main():
     short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(
         day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url, short_hashtags,
-        slot=slot,
+        slot=slot, date=args.date,
     )
     facebook = build_facebook_package(day, stem, display_name, keyword, benefit, visual_images, title,
                                       affiliate_url, product, args.date, slot)

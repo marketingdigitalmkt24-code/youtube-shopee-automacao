@@ -1,0 +1,83 @@
+name: Análise diária — quantidade de posts x visualizações
+run-name: "Quantidade de posts shopee — ${{ github.event_name }}"
+
+# Mede as visualizações de cada dia (com 3 dias de idade), compara as quantidades de
+# posts e grava os planos dos próximos dias (video-automation/seo/posting-experiment.json).
+# Disparada todo dia pelo relógio (shopee-heartbeat.yml); o cron é só reserva.
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 03:17 Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: posting-analysis-shopee
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Instalar dependências
+        run: pip install "requests>=2.31"
+      - name: Medir visualizações por dia e planejar os próximos dias
+        run: python video-automation/seo/posting_analysis.py
+      - name: Salvar experimento na main
+        run: |
+          git config user.name "posting-analysis-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add video-automation/seo/posting-experiment.json video-automation/seo/RELATORIO-QUANTIDADE-shopee.md
+          if git diff --cached --quiet; then echo "Sem mudanças."; exit 0; fi
+          git commit -m "Experimento: quantidade de posts x visualizações [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+
+  site:
+    # Vitrine no GitHub Pages (SEO no Google): uma página por produto com o vídeo,
+    # dados estruturados VideoObject, sitemap e aviso ao IndexNow (Bing).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Instalar dependências
+        run: pip install "requests>=2.31" "Pillow>=10"
+      - name: Gerar o site a partir dos vídeos publicados
+        run: python video-automation/site/build_site.py --out site-build
+      - name: Ativar o GitHub Pages (se ainda não estiver)
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-build
+      - name: Publicar no GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Avisar o IndexNow (Bing/Yandex) das páginas
+        if: ${{ steps.deploy.outcome == 'success' }}
+        run: python video-automation/site/build_site.py --out site-build --ping-only

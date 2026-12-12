@@ -128,6 +128,16 @@ jobs:
               slot = matching[0][1] if should_publish else 0
               times = [f"{hour:02d}:{minute:02d}" for hour, minute in publish_times]
               print("Fixed São Paulo publishing times: " + ", ".join(times))
+          if should_publish and slot != 11:
+              # Agenda variável: cada dia publica uma quantidade diferente de horários.
+              import sys
+              sys.path.insert(0, "video-automation/affiliate")
+              from daily_plan import plan_for
+              plan = plan_for(run_date.isoformat())
+              print(f"DAILY_PLAN: {run_date} {plan['count']} horários {plan['slots']} ({plan.get('reason', '')})")
+              if slot not in plan["slots"]:
+                  print(f"DAILY_PLAN_SKIP: horário {slot} fora do plano de {run_date}; nada será publicado.")
+                  should_publish = False
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"date={run_date.isoformat()}\n")
               output.write(f"slot={slot}\n")

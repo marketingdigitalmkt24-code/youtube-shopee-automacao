@@ -85,7 +85,7 @@ def main(argv=None) -> int:
     if not page_id or not token:
         print("FACEBOOK_SKIPPED: configure FACEBOOK_PAGE_ID e FACEBOOK_PAGE_TOKEN.", flush=True)
         return 0
-    if not slot_posts_facebook(args.slot):
+    if not slot_posts_facebook(args.slot, args.date):
         print(f"FACEBOOK_SKIPPED: horário {args.slot} não posta no Facebook (5 posts/dia).", flush=True)
         return 0
     root = Path(f"video-automation/output/affiliate/shopee/{args.date}")

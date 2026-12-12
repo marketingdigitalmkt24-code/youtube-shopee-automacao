@@ -26,13 +26,19 @@ CHANNEL_VIDEOS_URL = f"https://www.youtube.com/channel/{CHANNEL_ID}/videos"
 HORIZONTAL_SLOTS = frozenset({1, 3, 5, 7, 9, 11})
 
 
-def slot_has_horizontal(slot: int) -> bool:
+def slot_has_horizontal(slot: int, date: str = "") -> bool:
+    """Horário com vídeo horizontal. Com data: segue a agenda variável do dia (daily_plan)."""
     import os
 
     override = os.getenv("SHOPEE_HORIZONTAL_SLOTS", "").strip()
     if override:
         allowed = {int(part) for part in re.findall(r"\d+", override)}
         return int(slot) in allowed or int(slot) == 11
+    if int(slot) == 11:
+        return True
+    if date:
+        from daily_plan import horizontal_slots
+        return int(slot) in horizontal_slots(date)
     return int(slot) in HORIZONTAL_SLOTS
 # Área segura: a interface do Shorts cobre ~ 330 px embaixo e ~ 150 px à direita.
 SAFE_RIGHT = SW - 150
@@ -212,12 +218,15 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
 FACEBOOK_SLOTS = frozenset({1, 3, 5, 7, 9, 11})  # 5 posts/dia: ritmo seguro para a página
 
 
-def slot_posts_facebook(slot: int) -> bool:
+def slot_posts_facebook(slot: int, date: str = "") -> bool:
+    """Facebook posta nos horários com vídeo horizontal do dia (3 a 5 posts, varia por dia)."""
     import os
 
     override = os.getenv("FACEBOOK_SLOTS", "").strip()
     if override:
         return int(slot) in {int(part) for part in re.findall(r"\d+", override)} or int(slot) == 11
+    if date:
+        return slot_has_horizontal(slot, date)
     return int(slot) in FACEBOOK_SLOTS
 
 
