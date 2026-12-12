@@ -1,4 +1,194 @@
 {
+  "analytics": {
+    "daily": {
+      "2026-11-13": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-14": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-15": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-16": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-17": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-18": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-19": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-20": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-21": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-22": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-23": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-24": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-25": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-26": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-27": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-28": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 0
+      },
+      "2026-11-29": {
+        "minutes": 2,
+        "subscribers": 0,
+        "views": 8
+      },
+      "2026-11-30": {
+        "minutes": 0,
+        "subscribers": 0,
+        "views": 4
+      },
+      "2026-12-01": {
+        "minutes": 11,
+        "subscribers": 0,
+        "views": 253
+      },
+      "2026-12-02": {
+        "minutes": 36,
+        "subscribers": 1,
+        "views": 653
+      },
+      "2026-12-03": {
+        "minutes": 21,
+        "subscribers": 1,
+        "views": 533
+      },
+      "2026-12-04": {
+        "minutes": 4,
+        "subscribers": 0,
+        "views": 110
+      },
+      "2026-12-05": {
+        "minutes": 13,
+        "subscribers": 0,
+        "views": 282
+      },
+      "2026-12-06": {
+        "minutes": 11,
+        "subscribers": 1,
+        "views": 194
+      },
+      "2026-12-07": {
+        "minutes": 24,
+        "subscribers": 0,
+        "views": 417
+      },
+      "2026-12-08": {
+        "minutes": 18,
+        "subscribers": 0,
+        "views": 326
+      },
+      "2026-12-09": {
+        "minutes": 26,
+        "subscribers": 1,
+        "views": 523
+      }
+    },
+    "period": "2026-11-13 a 2026-12-10",
+    "traffic": [
+      {
+        "name": "Feed do Shorts",
+        "share": 78.7,
+        "source": "SHORTS",
+        "views": 2597
+      },
+      {
+        "name": "Busca do YouTube",
+        "share": 19.1,
+        "source": "YT_SEARCH",
+        "views": 629
+      },
+      {
+        "name": "Inscritos",
+        "share": 0.9,
+        "source": "SUBSCRIBER",
+        "views": 30
+      },
+      {
+        "name": "Vídeos sugeridos",
+        "share": 0.9,
+        "source": "RELATED_VIDEO",
+        "views": 29
+      },
+      {
+        "name": "Sites externos (Google, Facebook, vitrine)",
+        "share": 0.2,
+        "source": "EXT_URL",
+        "views": 7
+      },
+      {
+        "name": "Outras páginas do YouTube",
+        "share": 0.2,
+        "source": "YT_OTHER_PAGE",
+        "views": 5
+      },
+      {
+        "name": "Página do canal",
+        "share": 0.1,
+        "source": "YT_CHANNEL",
+        "views": 2
+      },
+      {
+        "name": "Direto / desconhecido",
+        "share": 0.0,
+        "source": "NO_LINK_OTHER",
+        "views": 1
+      }
+    ]
+  },
   "days": {
     "2026-12-01": {
       "horizontals": 11,
@@ -148,6 +338,6 @@
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
     "plans_written": [],
-    "updated_at": "2026-12-12T02:45:07+00:00"
+    "updated_at": "2026-12-12T02:55:12+00:00"
   }
 }

@@ -1,6 +1,6 @@
 # Experimento de quantidade de posts por dia — Achadinhos Shopee
 
-Atualizado em 2026-12-12T02:45:07+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
+Atualizado em 2026-12-12T02:55:12+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
 
 **Melhor quantidade até agora: 10 Shorts por dia.**
 
@@ -38,3 +38,35 @@ Atualizado em 2026-12-12T02:45:07+00:00. Método: visualizações de todos os v�
 | 2026-12-03 | 10 | 10 | 5 | 458 | — |
 | 2026-12-02 | 10 | 10 | 5 | 772 | — |
 | 2026-12-01 | 10 | 11 | 11 | 397 | — |
+
+## De onde vêm as visualizações (YouTube Analytics, 2026-11-13 a 2026-12-10)
+
+| Origem | Views | % |
+|---|---|---|
+| Feed do Shorts | 2597 | 78.7% |
+| Busca do YouTube | 629 | 19.1% |
+| Inscritos | 30 | 0.9% |
+| Vídeos sugeridos | 29 | 0.9% |
+| Sites externos (Google, Facebook, vitrine) | 7 | 0.2% |
+| Outras páginas do YouTube | 5 | 0.2% |
+| Página do canal | 2 | 0.1% |
+| Direto / desconhecido | 1 | 0.0% |
+
+## Canal por dia (todas as visualizações do canal)
+
+| Data | Views | Minutos assistidos | Inscritos ganhos |
+|---|---|---|---|
+| 2026-12-09 | 523 | 26 | 1 |
+| 2026-12-08 | 326 | 18 | 0 |
+| 2026-12-07 | 417 | 24 | 0 |
+| 2026-12-06 | 194 | 11 | 1 |
+| 2026-12-05 | 282 | 13 | 0 |
+| 2026-12-04 | 110 | 4 | 0 |
+| 2026-12-03 | 533 | 21 | 1 |
+| 2026-12-02 | 653 | 36 | 1 |
+| 2026-12-01 | 253 | 11 | 0 |
+| 2026-11-30 | 4 | 0 | 0 |
+| 2026-11-29 | 8 | 2 | 0 |
+| 2026-11-28 | 0 | 0 | 0 |
+| 2026-11-27 | 0 | 0 | 0 |
+| 2026-11-26 | 0 | 0 | 0 |
