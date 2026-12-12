@@ -98,6 +98,40 @@ def update_experiment(experiment: dict, videos: list[dict], today: str) -> dict:
     return experiment
 
 
+TRAFFIC_NAMES = {
+    "YT_SEARCH": "Busca do YouTube", "SHORTS": "Feed do Shorts", "SUBSCRIBER": "Inscritos",
+    "RELATED_VIDEO": "Vídeos sugeridos", "EXT_URL": "Sites externos (Google, Facebook, vitrine)",
+    "BROWSE": "Página inicial / navegação", "PLAYLIST": "Playlists", "YT_CHANNEL": "Página do canal",
+    "NO_LINK_OTHER": "Direto / desconhecido", "NOTIFICATION": "Notificações", "HASHTAGS": "Hashtags",
+    "YT_OTHER_PAGE": "Outras páginas do YouTube", "END_SCREEN": "Tela final",
+}
+
+
+def analytics_overview(token: str, today: str, days: int = 28) -> dict:
+    """YouTube Analytics (escopo yt-analytics.readonly): views do canal por dia e origem do tráfego."""
+    import requests
+
+    end = (Date.fromisoformat(today) - timedelta(days=1)).isoformat()
+    start = (Date.fromisoformat(today) - timedelta(days=days)).isoformat()
+    base = {"ids": "channel==MINE", "startDate": start, "endDate": end}
+
+    def report(**params) -> list[list]:
+        response = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", timeout=30,
+                                headers={"Authorization": f"Bearer {token}"}, params={**base, **params})
+        response.raise_for_status()
+        return response.json().get("rows") or []
+
+    daily = report(metrics="views,estimatedMinutesWatched,subscribersGained", dimensions="day", sort="day")
+    traffic = report(metrics="views", dimensions="insightTrafficSourceType", sort="-views")
+    total = sum(int(row[1]) for row in traffic) or 1
+    return {
+        "period": f"{start} a {end}",
+        "daily": {row[0]: {"views": int(row[1]), "minutes": int(row[2]), "subscribers": int(row[3])} for row in daily},
+        "traffic": [{"source": row[0], "name": TRAFFIC_NAMES.get(row[0], row[0]), "views": int(row[1]),
+                     "share": round(100 * int(row[1]) / total, 1)} for row in traffic],
+    }
+
+
 def report_markdown(experiment: dict, today: str) -> str:
     summary = experiment.get("summary", {})
     lines = ["# Experimento de quantidade de posts por dia — Achadinhos Shopee", "",
@@ -122,6 +156,17 @@ def report_markdown(experiment: dict, today: str) -> str:
         row = experiment["days"][day]
         lines.append(f"| {day} | {row.get('planned', '')} | {row.get('shorts', '')} | {row.get('horizontals', '')} | "
                      f"{row.get('views_now', '')} | {row.get('views_d3', '—')} |")
+    analytics = experiment.get("analytics") or {}
+    if analytics.get("traffic"):
+        lines += ["", f"## De onde vêm as visualizações (YouTube Analytics, {analytics['period']})", "",
+                  "| Origem | Views | % |", "|---|---|---|"]
+        lines += [f"| {row['name']} | {row['views']} | {row['share']}% |" for row in analytics["traffic"][:10]]
+    if analytics.get("daily"):
+        lines += ["", "## Canal por dia (todas as visualizações do canal)", "",
+                  "| Data | Views | Minutos assistidos | Inscritos ganhos |", "|---|---|---|---|"]
+        for day in sorted(analytics["daily"], reverse=True)[:14]:
+            row = analytics["daily"][day]
+            lines.append(f"| {day} | {row['views']} | {row['minutes']} | {row['subscribers']} |")
     return "\n".join(lines) + "\n"
 
 
@@ -133,8 +178,15 @@ def main(argv=None) -> int:
     parser.add_argument("--today", default=datetime.now(TZ).date().isoformat())
     args = parser.parse_args(argv)
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    videos = fetch_videos(access_token(config["refresh_token_env"]), config["channel_id"], limit=400)
+    token = access_token(config["refresh_token_env"])
+    videos = fetch_videos(token, config["channel_id"], limit=400)
     experiment = update_experiment(daily_plan.load_experiment(), videos, args.today)
+    try:
+        experiment["analytics"] = analytics_overview(token, args.today)
+        print(f"YOUTUBE_ANALYTICS_OK: {len(experiment['analytics']['daily'])} dias, "
+              f"{len(experiment['analytics']['traffic'])} origens de tráfego")
+    except Exception as error:  # escopo yt-analytics.readonly ausente ou API desligada
+        print(f"YOUTUBE_ANALYTICS_SKIPPED: {str(error)[:200]}")
     daily_plan.EXPERIMENT_PATH.write_text(json.dumps(experiment, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                                           encoding="utf-8")
     report = report_markdown(experiment, args.today)

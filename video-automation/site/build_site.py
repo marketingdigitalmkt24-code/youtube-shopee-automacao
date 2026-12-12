@@ -108,6 +108,47 @@ def build_entries(markers: list[dict]) -> list[dict]:
     return entries
 
 
+AFFILIATE_RE = re.compile(r"https://(?:s\.shopee\.com\.br|shope\.ee|shopee\.com\.br)/[^\s)\]]+")
+
+
+def enrich_from_youtube(entries: list[dict]) -> int:
+    """Páginas antigas (marcador sem "site"): link de afiliado e texto vêm da descrição do vídeo
+    no YouTube (1ª linha = link de afiliado). Custo: 1 unidade de cota a cada 50 vídeos."""
+    missing = [entry for entry in entries if not entry["affiliate_url"] or not entry["summary"]]
+    if not missing or not os.getenv("YOUTUBE_REFRESH_TOKEN_SHOPEE"):
+        return 0
+    sys.path.insert(0, str(ROOT / "seo"))
+    from seo_performance_review import access_token
+
+    headers = {"Authorization": f"Bearer {access_token('YOUTUBE_REFRESH_TOKEN_SHOPEE')}"}
+    filled = 0
+    for start in range(0, len(missing), 50):
+        batch = missing[start:start + 50]
+        response = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=headers, timeout=30,
+                                params={"part": "snippet", "id": ",".join(e["video_id"] for e in batch)})
+        response.raise_for_status()
+        details = {item["id"]: item["snippet"] for item in response.json().get("items", [])}
+        for entry in batch:
+            snippet = details.get(entry["video_id"])
+            if not snippet:
+                continue
+            description = str(snippet.get("description") or "")
+            link = AFFILIATE_RE.search(description.split("\n", 1)[0]) or AFFILIATE_RE.search(description)
+            if link and not entry["affiliate_url"]:
+                entry["affiliate_url"] = link.group(0).rstrip(".,;")
+                filled += 1
+            if not entry["summary"]:
+                entry["summary"] = description[:1500]
+            if not entry["tags"]:
+                entry["tags"] = list(snippet.get("tags") or [])[:12]
+            parts = str(snippet.get("title") or "").replace("#shorts", "").rsplit("|", 1)
+            if entry["category"] == "achadinhos shopee" and len(parts) == 2 and parts[1].strip():
+                entry["category"] = parts[1].strip().lower()
+                entry["category_slug"] = slugify(entry["category"])
+    print(f"SITE_ENRICHED_FROM_YOUTUBE: {filled} links de afiliado recuperados")
+    return filled
+
+
 def clean_summary(text: str) -> list[str]:
     """Parágrafos úteis da descrição do YouTube (sem links, hashtags e avisos repetidos)."""
     keep = []
@@ -137,6 +178,7 @@ main{max-width:980px;margin:0 auto;padding:16px}
 .video.short{padding-top:177%;max-width:360px;margin:0 auto}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .cta{display:inline-block;background:var(--orange);color:#fff;font-weight:800;padding:14px 22px;border-radius:999px;text-decoration:none;margin:14px 0}
+.link{word-break:break-all}.link a{color:var(--orange);font-weight:700}
 .cats a{display:inline-block;margin:4px 6px 4px 0;padding:6px 12px;border-radius:999px;background:var(--card);color:var(--orange);text-decoration:none;font-weight:600}
 footer{color:var(--muted);font-size:.85rem;padding:24px 16px;text-align:center}
 """
@@ -190,14 +232,17 @@ def product_page(entry: dict, related: list[dict]) -> str:
         ]}
     head = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>'
                    for item in (schema, breadcrumb))
+    has_link = entry["affiliate_url"].startswith("https://")
     cta = (f'<a class="cta" rel="sponsored nofollow noopener" target="_blank" href="{e(entry["affiliate_url"])}">'
-           f'🛒 Ver {e(entry["name"])} na Shopee</a>' if entry["affiliate_url"].startswith("https://") else "")
+           f'🛒 Ver {e(entry["name"])} na Shopee</a>' if has_link else "")
+    link_line = (f'<p class="link">Link para comprar (Shopee): <a rel="sponsored nofollow noopener" target="_blank" '
+                 f'href="{e(entry["affiliate_url"])}">{e(entry["affiliate_url"])}</a></p>' if has_link else "")
     body = (f'<p><a href="../index.html">Início</a> › <a href="../c/{e(entry["category_slug"])}.html">'
             f'{e(entry["category"])}</a></p><h1>{e(entry["name"])} da Shopee</h1>'
             f'<div class="video{" short" if entry["is_short"] else ""}"><iframe loading="lazy" '
             f'src="https://www.youtube.com/embed/{e(entry["video_id"])}" title="{e(entry["title"])}" '
-            f'allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>{cta}'
-            + "".join(f"<p>{e(p)}</p>" for p in paragraphs)
+            f'allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>{cta}{link_line}'
+            + "".join(f"<p>{e(p)}</p>" for p in paragraphs) + cta
             + f'<h2>Mais achadinhos de {e(entry["category"])}</h2><div class="grid">'
             + "".join(card(item, "../") for item in related) + "</div>")
     return page(title, description, body, url, head)
@@ -278,6 +323,10 @@ def main(argv=None) -> int:
         ping_indexnow(re.findall(r"<loc>([^<]+)</loc>", sitemap))
         return 0
     entries = build_entries(ledger_markers())
+    try:
+        enrich_from_youtube(entries)
+    except Exception as error:  # sem YouTube a vitrine sai igual, só sem os links antigos
+        print(f"SITE_ENRICH_SKIPPED: {str(error)[:160]}")
     urls = build(entries, args.out)
     print(f"SITE_BUILD_OK: {len(entries)} produtos | {len(urls)} URLs | {datetime.now(timezone.utc):%Y-%m-%d %H:%M}Z")
     if args.ping:

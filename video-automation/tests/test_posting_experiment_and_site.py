@@ -133,3 +133,95 @@ class SiteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self.payload
+
+
+class SiteAffiliateLinkTests(unittest.TestCase):
+    def old_entry(self):
+        markers = [{"privacy_status": "public", "video_id": "vid1", "content_id": "123", "date": "2026-12-01",
+                    "title": "Mini Ventilador da Shopee: vale a pena? | casa", "uploaded_at": "2026-12-01T11:00:00Z"}]
+        return build_site.build_entries(markers)
+
+    def test_old_pages_get_affiliate_link_from_youtube_description(self):
+        entries = self.old_entry()
+        self.assertEqual(entries[0]["affiliate_url"], "")
+        snippet = {"title": "Mini Ventilador da Shopee: vale a pena? | casa", "tags": ["ventilador"],
+                   "description": "🛒 Link: https://s.shopee.com.br/AbC123\nMini ventilador portátil."}
+        with patch.dict("os.environ", {"YOUTUBE_REFRESH_TOKEN_SHOPEE": "x"}), \
+                patch("seo_performance_review.access_token", return_value="tok"), \
+                patch.object(build_site.requests, "get",
+                             return_value=FakeResponse({"items": [{"id": "vid1", "snippet": snippet}]})):
+            self.assertEqual(build_site.enrich_from_youtube(entries), 1)
+        self.assertEqual(entries[0]["affiliate_url"], "https://s.shopee.com.br/AbC123")
+        self.assertEqual(entries[0]["category"], "casa")
+        page = build_site.product_page(entries[0], [])
+        self.assertIn("Link para comprar (Shopee)", page)
+        self.assertIn('rel="sponsored nofollow noopener"', page)
+
+    def test_enrich_without_token_does_nothing(self):
+        with patch.dict("os.environ", {"YOUTUBE_REFRESH_TOKEN_SHOPEE": ""}):
+            self.assertEqual(build_site.enrich_from_youtube(self.old_entry()), 0)
+
+
+class PlaylistTests(unittest.TestCase):
+    def test_titles_and_categories(self):
+        import playlists
+
+        self.assertEqual(playlists.playlist_title("casa"), "Achadinhos Shopee: Casa")
+        self.assertEqual(playlists.playlist_title("achadinhos shopee"), "Achadinhos Shopee: Variedades")
+        self.assertEqual(playlists.category_from_title("Produto da Shopee: gancho | cozinha #shorts"), "cozinha")
+        self.assertEqual(playlists.category_from_title("Sem categoria"), "")
+
+    def test_add_never_raises(self):
+        import playlists
+
+        class Broken:
+            def playlists(self):
+                raise RuntimeError("insufficientPermissions")
+
+        self.assertEqual(playlists.add_to_category_playlist(Broken(), "vid", "casa"), "")
+
+    def test_add_creates_playlist_once_and_inserts(self):
+        import playlists
+        from unittest.mock import MagicMock
+
+        youtube = MagicMock()
+        youtube.playlists().insert().execute.return_value = {"id": "PL1"}
+        cache = {}
+        self.assertEqual(playlists.add_to_category_playlist(youtube, "v1", "casa", cache), "PL1")
+        self.assertEqual(playlists.add_to_category_playlist(youtube, "v2", "casa", cache), "PL1")
+        self.assertEqual(cache, {"Achadinhos Shopee: Casa": "PL1"})
+
+    def test_backfill_picks_public_videos_not_in_playlists(self):
+        import playlist_backfill
+
+        videos = [
+            {"id": "a", "status": {"privacyStatus": "public"},
+             "snippet": {"publishedAt": "2026-12-01", "title": "X da Shopee | casa"}},
+            {"id": "b", "status": {"privacyStatus": "public"},
+             "snippet": {"publishedAt": "2026-12-03", "title": "Y da Shopee | beleza"}},
+            {"id": "c", "status": {"privacyStatus": "private"}, "snippet": {"publishedAt": "2026-12-04"}},
+            {"id": "d", "status": {"privacyStatus": "public"}, "snippet": {"publishedAt": "2026-12-05"}},
+        ]
+        self.assertEqual(playlist_backfill.pending_videos(videos, {"d"}, 5), [("b", "beleza"), ("a", "casa")])
+
+
+class AnalyticsReportTests(unittest.TestCase):
+    def test_report_shows_traffic_sources(self):
+        experiment = {"plans": {}, "days": {}, "analytics": {
+            "period": "2026-11-14 a 2026-12-11",
+            "daily": {"2026-12-11": {"views": 300, "minutes": 40, "subscribers": 2}},
+            "traffic": [{"source": "SHORTS", "name": "Feed do Shorts", "views": 250, "share": 83.3}]}}
+        text = posting_analysis.report_markdown(experiment, "2026-12-12")
+        self.assertIn("Feed do Shorts | 250 | 83.3%", text)
+        self.assertIn("| 2026-12-11 | 300 | 40 | 2 |", text)
