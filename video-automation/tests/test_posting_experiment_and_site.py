@@ -242,3 +242,29 @@ class CustomDomainTests(unittest.TestCase):
     def test_without_custom_domain_keeps_github_pages(self):
         with patch.object(build_site.requests, "head", return_value=self.head(200)):
             self.assertEqual(build_site.resolve_site_url(), build_site.PAGES_URL)
+
+
+class QuotaSafetyTests(unittest.TestCase):
+    def test_backfill_only_uses_leftover_quota_window(self):
+        import playlist_backfill
+        from zoneinfo import ZoneInfo
+
+        sp = ZoneInfo("America/Sao_Paulo")
+        self.assertTrue(playlist_backfill.in_leftover_window(datetime(2026, 12, 13, 3, 17, tzinfo=sp)))
+        self.assertFalse(playlist_backfill.in_leftover_window(datetime(2026, 12, 13, 18, 30, tzinfo=sp)))
+
+    def test_quota_error_flags_stop(self):
+        import playlists
+
+        class NoQuota:
+            def playlists(self):
+                raise RuntimeError("you have exceeded your quota")
+
+        playlists.QUOTA_HIT = False
+        playlists.add_to_category_playlist(NoQuota(), "vid", "casa")
+        self.assertTrue(playlists.QUOTA_HIT)
+        playlists.QUOTA_HIT = False
+
+    def test_upload_does_not_spend_quota_on_playlists(self):
+        source = (ROOT / "video-automation" / "affiliate" / "upload_youtube.py").read_text(encoding="utf-8")
+        self.assertNotIn("add_to_category_playlist", source)

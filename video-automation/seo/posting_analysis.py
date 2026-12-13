@@ -183,7 +183,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     config = json.loads(args.config.read_text(encoding="utf-8"))
     token = access_token(config["refresh_token_env"])
-    videos = fetch_videos(token, config["channel_id"], limit=400)
+    try:
+        videos = fetch_videos(token, config["channel_id"], limit=400)
+    except Exception as error:  # cota do YouTube esgotada: mantém medições e garante os planos
+        print(f"POSTING_ANALYSIS_NO_VIDEOS: {str(error)[:200]}")
+        videos = []
     experiment = update_experiment(daily_plan.load_experiment(), videos, args.today)
     try:
         experiment["analytics"] = analytics_overview(token, args.today)
