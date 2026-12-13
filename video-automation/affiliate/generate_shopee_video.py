@@ -619,16 +619,21 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
 
     # Até SHORT_MAX_SECONDS: acelera a voz e, se ainda passar, encurta o nome falado.
     duration = 0.0
-    for max_words, rate in ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")):
+    # No Instagram a fala tem o código: começa na velocidade normal para os dígitos ficarem claros.
+    rates = (((0, "+0%"), (0, "+10%"), (3, "+10%"), (2, "+15%"), (2, "+20%")) if platform == "instagram"
+             else ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")))
+    # Shorts do YouTube: até 10 s. Reels (com o código falado) têm folga: até 15 s.
+    max_seconds = 15.0 if platform == "instagram" else SHORT_MAX_SECONDS
+    for max_words, rate in rates:
         narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
                                           max_words=max_words, platform=platform,
                                           code=(code_info or {}).get("code"))
         asyncio.run(make_audio(narration, audio, rate=rate))
         duration = audio_seconds()
-        if duration <= SHORT_MAX_SECONDS:
+        if duration <= max_seconds:
             break
-    if duration > SHORT_MAX_SECONDS:
-        raise RuntimeError(f"Narração do Short acima de {SHORT_MAX_SECONDS:.0f}s ({duration:.1f}s).")
+    if duration > max_seconds:
+        raise RuntimeError(f"Narração do {label} acima de {max_seconds:.0f}s ({duration:.1f}s).")
     print(f"{label.upper()}_NARRATION: {duration:.1f}s | {narration}", flush=True)
     build_srt(narration, duration, subtitles)
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
@@ -919,11 +924,20 @@ def main():
         day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url, short_hashtags,
         slot=slot, date=args.date, code_info=code_info,
     )
-    facebook = build_facebook_package(day, stem, display_name, keyword, benefit, visual_images, title,
-                                      affiliate_url, product, args.date, slot, code_info=code_info)
-    instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
-                                        affiliate_url, args.date, slot, code_info=code_info,
-                                        searches=related)
+    # Facebook e Instagram são extras: um erro neles nunca impede o vídeo do YouTube.
+    try:
+        facebook = build_facebook_package(day, stem, display_name, keyword, benefit, visual_images, title,
+                                          affiliate_url, product, args.date, slot, code_info=code_info)
+    except Exception as error:  # noqa: BLE001
+        print(f"::warning::FACEBOOK_PACKAGE_SKIPPED: {str(error)[:200]}", flush=True)
+        facebook = None
+    try:
+        instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
+                                            affiliate_url, args.date, slot, code_info=code_info,
+                                            searches=related)
+    except Exception as error:  # noqa: BLE001
+        print(f"::warning::INSTAGRAM_PACKAGE_SKIPPED: {str(error)[:200]}", flush=True)
+        instagram = None
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,
