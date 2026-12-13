@@ -124,39 +124,44 @@
       "2026-12-09": {
         "minutes": 26,
         "subscribers": 1,
-        "views": 523
+        "views": 516
       },
       "2026-12-10": {
         "minutes": 19,
         "subscribers": 0,
         "views": 431
+      },
+      "2026-12-11": {
+        "minutes": 26,
+        "subscribers": 1,
+        "views": 436
       }
     },
     "period": "2026-11-15 a 2026-12-12",
     "traffic": [
       {
         "name": "Feed do Shorts",
-        "share": 78.9,
+        "share": 78.8,
         "source": "SHORTS",
-        "views": 2938
+        "views": 3279
       },
       {
         "name": "Busca do YouTube",
-        "share": 19.1,
+        "share": 18.8,
         "source": "YT_SEARCH",
-        "views": 713
+        "views": 784
       },
       {
         "name": "Vídeos sugeridos",
-        "share": 0.8,
+        "share": 1.0,
         "source": "RELATED_VIDEO",
-        "views": 30
+        "views": 42
       },
       {
         "name": "Inscritos",
-        "share": 0.8,
+        "share": 1.0,
         "source": "SUBSCRIBER",
-        "views": 29
+        "views": 40
       },
       {
         "name": "Sites externos (Google, Facebook, vitrine)",
@@ -172,9 +177,15 @@
       },
       {
         "name": "Página do canal",
-        "share": 0.1,
+        "share": 0.0,
         "source": "YT_CHANNEL",
         "views": 2
+      },
+      {
+        "name": "Notificações",
+        "share": 0.0,
+        "source": "NOTIFICATION",
+        "views": 1
       },
       {
         "name": "Direto / desconhecido",
@@ -189,7 +200,7 @@
       "horizontals": 11,
       "planned": 10,
       "shorts": 11,
-      "views_now": 399
+      "views_now": 400
     },
     "2026-12-02": {
       "horizontals": 5,
@@ -207,7 +218,7 @@
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 99
+      "views_now": 101
     },
     "2026-12-05": {
       "age_when_measured": 6,
@@ -217,7 +228,7 @@
       "short_views_d3": 326,
       "shorts": 10,
       "views_d3": 338,
-      "views_now": 348,
+      "views_now": 350,
       "views_per_video_d3": 22.5
     },
     "2026-12-06": {
@@ -239,7 +250,7 @@
       "short_views_d3": 497,
       "shorts": 11,
       "views_d3": 510,
-      "views_now": 535,
+      "views_now": 537,
       "views_per_video_d3": 31.9
     },
     "2026-12-08": {
@@ -250,7 +261,7 @@
       "short_views_d3": 348,
       "shorts": 10,
       "views_d3": 356,
-      "views_now": 365,
+      "views_now": 369,
       "views_per_video_d3": 23.7
     },
     "2026-12-09": {
@@ -261,7 +272,7 @@
       "short_views_d3": 372,
       "shorts": 10,
       "views_d3": 373,
-      "views_now": 381,
+      "views_now": 384,
       "views_per_video_d3": 24.9
     },
     "2026-12-10": {
@@ -272,26 +283,26 @@
       "short_views_d3": 410,
       "shorts": 10,
       "views_d3": 411,
-      "views_now": 411,
+      "views_now": 412,
       "views_per_video_d3": 27.4
     },
     "2026-12-11": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 373
+      "views_now": 372
     },
     "2026-12-12": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 8,
-      "views_now": 986
+      "views_now": 989
     },
     "2026-12-13": {
       "horizontals": 2,
       "planned": 6,
-      "shorts": 3,
-      "views_now": 55
+      "shorts": 4,
+      "views_now": 147
     }
   },
   "plans": {
@@ -367,9 +378,7 @@
     },
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
-    "plans_written": [
-      "2026-12-15"
-    ],
-    "updated_at": "2026-12-13T18:07:41+00:00"
+    "plans_written": [],
+    "updated_at": "2026-12-13T21:30:10+00:00"
   }
 }
