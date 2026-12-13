@@ -11,6 +11,7 @@ usamos esse código. Sem token, sem resposta ou sem código: o vídeo sai sem c�
 from __future__ import annotations
 
 import json
+import math
 import os
 
 import requests
@@ -30,15 +31,29 @@ def automation_token() -> str:
 
 def request_body(token: str, slot: int, product: dict) -> dict:
     body = {"automation_token": token, "slot": slot if 1 <= int(slot) <= 10 else 1}
+    def number(value):
+        try:
+            result = float(value)
+        except (TypeError, ValueError):
+            return None
+        return result if math.isfinite(result) else None
+
+    def https(value):
+        value = str(value or "").strip()
+        return value if value.startswith("https://") else None
+
+    sales = number(product.get("sales"))
     item = {
-        "shop_id": str(product.get("shop_id") or ""), "item_id": str(product.get("item_id") or ""),
-        "name": str(product.get("name") or "")[:150], "image_url": str(product.get("image_url") or ""),
-        "product_url": str(product.get("product_url") or ""),
-        "affiliate_url": str(product.get("affiliate_url") or ""),
-        "price_min": product.get("price_min"), "price_max": product.get("price_max"),
-        "rating": product.get("rating"), "sales": product.get("sales"),
-        "shop_name": str(product.get("shop_name") or "")[:80],
+        "shop_id": str(product.get("shop_id") or "").strip(), "item_id": str(product.get("item_id") or "").strip(),
+        "name": str(product.get("name") or "").strip()[:150], "image_url": https(product.get("image_url")),
+        "product_url": https(product.get("product_url")),
+        "affiliate_url": str(product.get("affiliate_url") or "").strip(),
+        "price_min": number(product.get("price_min")), "price_max": number(product.get("price_max")),
+        "rating": number(product.get("rating")), "sales": int(sales) if sales is not None else None,
+        "shop_name": str(product.get("shop_name") or "").strip()[:80] or None,
     }
+    if not (item["shop_id"].isdigit() and item["item_id"].isdigit()):
+        return body  # sem loja/item numéricos o site recusaria: pede só o feed do horário
     if len(json.dumps({**body, "product": item}, ensure_ascii=False).encode("utf-8")) <= MAX_BODY:
         body["product"] = item
     return body
