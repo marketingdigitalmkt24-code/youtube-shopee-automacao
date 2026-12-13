@@ -60,13 +60,14 @@ class ProductCodeTests(unittest.TestCase):
             self.assertIsNone(product_code.fetch_product_code(PRODUCT, 1))
 
     def test_spoken_code(self):
-        self.assertEqual(product_code.spoken_code(4821), "4 8 2 1")
+        self.assertEqual(product_code.spoken_code(1001), "um, zero, zero, um")
+        self.assertEqual(product_code.spoken_code(4821), "quatro, oito, dois, um")
 
 
 class InstagramTextTests(unittest.TestCase):
     def test_narration_says_code_and_site(self):
         text = shorts.build_short_narration("Mini Ventilador", "casa", platform="instagram", code=4821)
-        self.assertIn("4 8 2 1", text)
+        self.assertIn("quatro, oito, dois, um", text)
         self.assertIn("achadinhos na internet", text)
         self.assertIn("bio", shorts.build_short_narration("Mini Ventilador", "casa", platform="instagram"))
 

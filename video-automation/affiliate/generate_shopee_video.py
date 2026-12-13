@@ -619,7 +619,10 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
 
     # Até SHORT_MAX_SECONDS: acelera a voz e, se ainda passar, encurta o nome falado.
     duration = 0.0
-    for max_words, rate in ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")):
+    # No Instagram a fala tem o código: começa na velocidade normal para os dígitos ficarem claros.
+    rates = (((0, "+0%"), (0, "+10%"), (3, "+10%"), (2, "+15%"), (2, "+20%")) if platform == "instagram"
+             else ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")))
+    for max_words, rate in rates:
         narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
                                           max_words=max_words, platform=platform,
                                           code=(code_info or {}).get("code"))

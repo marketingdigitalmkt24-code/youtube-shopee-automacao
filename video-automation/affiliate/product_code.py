@@ -107,9 +107,16 @@ def fetch_product_code(product: dict, slot: int) -> dict | None:
     return {"code": code, "url": url, "site": CODE_SITE, "site_label": CODE_SITE_LABEL}
 
 
+DIGIT_WORDS = {"0": "zero", "1": "um", "2": "dois", "3": "três", "4": "quatro", "5": "cinco",
+               "6": "seis", "7": "sete", "8": "oito", "9": "nove"}
+
+
 def spoken_code(code: int | str) -> str:
-    """"1234" falado dígito a dígito ("1 2 3 4"), mais fácil de anotar."""
-    return " ".join(str(code))
+    """Código falado dígito a dígito, por extenso e com pausas ("um, zero, zero, um").
+
+    Algarismos soltos ("1 0 0 1") a voz lia errado (no teste de 13/12 saiu só "zero zero").
+    """
+    return ", ".join(DIGIT_WORDS[digit] for digit in str(code) if digit in DIGIT_WORDS)
 
 
 def code_line(code_info: dict | None) -> str:

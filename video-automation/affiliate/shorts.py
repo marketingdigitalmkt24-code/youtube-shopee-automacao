@@ -203,7 +203,7 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     elif platform == "instagram":
         from product_code import spoken_code
 
-        cta = (f"Digita o código {spoken_code(code)} no site achadinhos na internet ponto online!" if code
+        cta = (f"Digita o código: {spoken_code(code)}. No site achadinhos na internet ponto online!" if code
                else "O link pra comprar tá na bio!")
     elif has_full_video:
         cta = "Pra comprar, entra no canal e clica no link do vídeo completo!"
