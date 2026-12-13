@@ -1,6 +1,6 @@
 # Experimento de quantidade de posts por dia — Achadinhos Shopee
 
-Atualizado em 2026-12-12T03:15:20+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
+Atualizado em 2026-12-13T18:07:41+00:00. Método: visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior.
 
 **Melhor quantidade até agora: 10 Shorts por dia.**
 
@@ -13,51 +13,54 @@ Atualizado em 2026-12-12T03:15:20+00:00. Método: visualizações de todos os v�
 | 7 | 0 | — |
 | 8 | 1 | 138.0 |
 | 9 | 0 | — |
-| 10 | 3 | 355.7 |
+| 10 | 4 | 369.5 |
 
 ## Próximos dias
 
 | Data | Horários | Motivo |
 |---|---|---|
-| 2026-12-12 | 10: 08:00, 09:30, 11:00, 12:30, 14:00, 15:30, 17:00, 18:30, 20:00, 21:30 | agenda cheia |
 | 2026-12-13 | 6: 08:00, 11:00, 14:00, 15:30, 18:30, 21:30 | exploração (0/3 dias desta quantidade) |
 | 2026-12-14 | 5: 08:00, 11:00, 14:00, 17:00, 20:00 | exploração (0/3 dias desta quantidade) |
+| 2026-12-15 | 7: 09:30, 11:00, 12:30, 15:30, 17:00, 20:00, 21:30 | exploração (0/3 dias desta quantidade) |
 
 ## Últimos dias
 
 | Data | Planejado | Shorts | Horizontais | Views agora | Views com 3 dias |
 |---|---|---|---|---|---|
-| 2026-12-11 | 10 | 10 | 5 | 260 | — |
-| 2026-12-10 | 10 | 10 | 5 | 404 | — |
-| 2026-12-09 | 10 | 10 | 5 | 373 | 373 |
-| 2026-12-08 | 10 | 10 | 5 | 357 | 356 |
-| 2026-12-07 | 10 | 11 | 5 | 510 | 510 |
-| 2026-12-06 | 10 | 8 | 4 | 138 | 138 |
-| 2026-12-05 | 10 | 10 | 5 | 338 | 338 |
-| 2026-12-04 | 10 | 10 | 5 | 98 | — |
-| 2026-12-03 | 10 | 10 | 5 | 458 | — |
-| 2026-12-02 | 10 | 10 | 5 | 772 | — |
-| 2026-12-01 | 10 | 11 | 11 | 397 | — |
+| 2026-12-13 | 6 | 3 | 2 | 55 | — |
+| 2026-12-12 | 10 | 8 | 5 | 986 | — |
+| 2026-12-11 | 10 | 10 | 5 | 373 | — |
+| 2026-12-10 | 10 | 10 | 5 | 411 | 411 |
+| 2026-12-09 | 10 | 10 | 5 | 381 | 373 |
+| 2026-12-08 | 10 | 10 | 5 | 365 | 356 |
+| 2026-12-07 | 10 | 11 | 5 | 535 | 510 |
+| 2026-12-06 | 10 | 8 | 4 | 147 | 138 |
+| 2026-12-05 | 10 | 10 | 5 | 348 | 338 |
+| 2026-12-04 | 10 | 10 | 5 | 99 | — |
+| 2026-12-03 | 10 | 10 | 5 | 459 | — |
+| 2026-12-02 | 10 | 10 | 5 | 780 | — |
+| 2026-12-01 | 10 | 11 | 11 | 399 | — |
 
-## De onde vêm as visualizações (YouTube Analytics, 2026-11-14 a 2026-12-11)
+## De onde vêm as visualizações (YouTube Analytics, 2026-11-15 a 2026-12-12)
 
 | Origem | Views | % |
 |---|---|---|
-| Feed do Shorts | 2597 | 78.7% |
-| Busca do YouTube | 629 | 19.1% |
-| Inscritos | 30 | 0.9% |
-| Vídeos sugeridos | 29 | 0.9% |
+| Feed do Shorts | 2938 | 78.9% |
+| Busca do YouTube | 713 | 19.1% |
+| Vídeos sugeridos | 30 | 0.8% |
+| Inscritos | 29 | 0.8% |
 | Sites externos (Google, Facebook, vitrine) | 7 | 0.2% |
-| Outras páginas do YouTube | 5 | 0.2% |
+| Outras páginas do YouTube | 5 | 0.1% |
 | Página do canal | 2 | 0.1% |
-| Direto / desconhecido | 1 | 0.0% |
+| Direto / desconhecido | 0 | 0.0% |
 
 ## Canal por dia (todas as visualizações do canal)
 
 | Data | Views | Minutos assistidos | Inscritos ganhos |
 |---|---|---|---|
+| 2026-12-10 | 431 | 19 | 0 |
 | 2026-12-09 | 523 | 26 | 1 |
-| 2026-12-08 | 326 | 18 | 0 |
+| 2026-12-08 | 323 | 18 | 0 |
 | 2026-12-07 | 417 | 24 | 0 |
 | 2026-12-06 | 194 | 11 | 1 |
 | 2026-12-05 | 282 | 13 | 0 |
@@ -69,4 +72,3 @@ Atualizado em 2026-12-12T03:15:20+00:00. Método: visualizações de todos os v�
 | 2026-11-29 | 8 | 2 | 0 |
 | 2026-11-28 | 0 | 0 | 0 |
 | 2026-11-27 | 0 | 0 | 0 |
-| 2026-11-26 | 0 | 0 | 0 |
