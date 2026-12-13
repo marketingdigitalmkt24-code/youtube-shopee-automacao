@@ -119,5 +119,19 @@ class InstagramUploaderTests(unittest.TestCase):
                 upload_instagram.resolve_account("EAAtoken", "")
 
 
+
+class ProductPayloadTypesTests(unittest.TestCase):
+    def test_shopee_strings_become_numbers_and_empty_urls_null(self):
+        raw = {**PRODUCT, "price_min": "39.9", "price_max": "49.90", "rating": "4.8", "sales": 1200,
+               "product_url": "", "shop_name": ""}
+        item = product_code.request_body("t" * 40, 3, raw)["product"]
+        self.assertEqual((item["price_min"], item["price_max"], item["rating"], item["sales"]), (39.9, 49.9, 4.8, 1200))
+        self.assertIsNone(item["product_url"])
+        self.assertIsNone(item["shop_name"])
+
+    def test_without_numeric_shop_id_no_product_is_sent(self):
+        self.assertNotIn("product", product_code.request_body("t" * 40, 3, {**PRODUCT, "shop_id": ""}))
+
+
 if __name__ == "__main__":
     unittest.main()
