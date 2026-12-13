@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 PLAYLIST_PREFIX = "Achadinhos Shopee:"
+QUOTA_HIT = False  # vira True quando a API responde "cota excedida": quem chama deve parar
 
 
 def playlist_title(category: str) -> str:
@@ -71,6 +72,9 @@ def add_to_category_playlist(youtube, video_id: str, category: str, cache: dict[
         return playlist_id
     except Exception as error:  # escopo ausente, cota, rede: só avisa
         text = str(error)
+        if "quota" in text.lower():
+            global QUOTA_HIT
+            QUOTA_HIT = True
         if "409" in text and "already exists" in text:  # já estava na playlist
             print(f"YOUTUBE_PLAYLIST_OK: {video_id} já estava em {playlist_title(category)}", flush=True)
             return (cache or {}).get(playlist_title(category), "ok")
