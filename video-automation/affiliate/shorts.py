@@ -89,8 +89,12 @@ def _native_frame(photo_path: Path, framing: int) -> Image.Image:
 
 def make_short_slides(product_name: str, keyword: str, photos: list[Path], output_dir: Path,
                       benefit: str, has_full_video: bool = True, shots: int = 8,
-                      platform: str = "youtube") -> list[Path]:
-    """Cortes rápidos em tela cheia: abre com o nome do produto e fecha com o CTA do link."""
+                      platform: str = "youtube", code_info: dict | None = None) -> list[Path]:
+    """Cortes rápidos em tela cheia: abre com o nome do produto e fecha com o CTA do link.
+
+    Com código do produto (site achadinhosnainternet.online), os 2 últimos cortes mostram
+    "CÓDIGO 1234"; no Instagram (link não clicável) o código é o próprio título final.
+    """
     from thumbnails import ANTON, INK, ORANGE, POPPINS, WHITE, YELLOW, _font, _starburst, _wrap
 
     photos = [Path(p) for p in photos if Path(p).is_file()]
@@ -114,7 +118,12 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             draw.text((120 - width / 2, 180 + line_index * 30), word, font=sticker, fill=INK)
 
         if index == 0 or last:
-            headline = product_name.upper() if index == 0 else "LINK NA DESCRIÇÃO"
+            if index == 0:
+                headline = product_name.upper()
+            elif platform == "instagram":
+                headline = f"CÓDIGO {code_info['code']}" if code_info else "LINK NA BIO"
+            else:
+                headline = "LINK NA DESCRIÇÃO"
             size = 112
             while size > 56:
                 font = _font(ANTON, size)
@@ -140,6 +149,8 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
         if last:
             if platform == "facebook":  # no Facebook o link da descrição é clicável
                 cta = "clique no link da descrição"
+            elif platform == "instagram":
+                cta = f"digite no site {code_info['site_label']}" if code_info else "achadinhos com link na bio"
             else:
                 cta = "é o primeiro link da descrição" if not has_full_video or index == shots - 1 else "e no vídeo completo do canal"
             cta_font = _font(POPPINS, 38)
@@ -149,8 +160,23 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             draw.text((left + 32, 1600 - 322), cta, font=cta_font, fill=WHITE)
             arrow = left + width + 52
             draw.polygon([(arrow, 1600 - 307), (arrow + 36, 1600 - 307), (arrow + 18, 1600 - 275)], fill=YELLOW)
+            if code_info and platform != "instagram":
+                # Código do produto acima do CTA: quem não consegue clicar busca no site.
+                code_font = _font(ANTON, 72)
+                label = f"CÓDIGO {code_info['code']}"
+                width = draw.textbbox((0, 0), label, font=code_font)[2]
+                left = (SW - width - 80) // 2
+                draw.rounded_rectangle((left, 1600 - 470, left + width + 80, 1600 - 360), radius=28,
+                                       fill=YELLOW, outline=INK, width=5)
+                draw.text((left + 40, 1600 - 462), label, font=code_font, fill=INK)
+                site_font = _font(POPPINS, 30)
+                site = f"busque no site {code_info['site_label']}"
+                width = draw.textbbox((0, 0), site, font=site_font)[2]
+                draw.text(((SW - width) // 2, 1600 - 235), site, font=site_font, fill=WHITE,
+                          stroke_width=4, stroke_fill=INK)
 
-        slide = output_dir / f"{'facebook' if platform == 'facebook' else 'short'}-slide-{index + 1:02d}.jpg"
+        prefix = platform if platform in ("facebook", "instagram") else "short"
+        slide = output_dir / f"{prefix}-slide-{index + 1:02d}.jpg"
         canvas.save(slide, "JPEG", quality=92, optimize=True)
         slides.append(slide)
     return slides
@@ -162,7 +188,7 @@ def short_product_name(display_name: str, max_words: int = 0) -> str:
 
 
 def build_short_narration(display_name: str, keyword: str, benefit: str = "", has_full_video: bool = True,
-                          max_words: int = 0, platform: str = "youtube") -> str:
+                          max_words: int = 0, platform: str = "youtube", code: int | str | None = None) -> str:
     """Roteiro de até ~10 s: o quê (produto + categoria) e onde comprar (canal + link).
 
     A categoria (palavra-chave principal) é sempre falada; o benefício longo fica só na tela
@@ -174,6 +200,11 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
               else f"Achadinho da Shopee em {keyword}: {name}!")
     if platform == "facebook":
         cta = "Clica no link da descrição pra comprar!"
+    elif platform == "instagram":
+        from product_code import spoken_code
+
+        cta = (f"Digita o código {spoken_code(code)} no site achadinhos na internet ponto online!" if code
+               else "O link pra comprar tá na bio!")
     elif has_full_video:
         cta = "Pra comprar, entra no canal e clica no link do vídeo completo!"
     else:
@@ -194,7 +225,7 @@ def build_short_title(main_title: str, display_name: str) -> str:
 
 
 def build_short_description(affiliate_url: str, display_name: str, keyword: str,
-                            hashtags: str, has_full_video: bool = True) -> str:
+                            hashtags: str, has_full_video: bool = True, code_line: str = "") -> str:
     """Link de afiliado na 1ª linha; na 2ª, o vídeo completo (ou o canal, se o horário é só Short)."""
     tags = " ".join(dict.fromkeys([*hashtags.split(), "#shorts"]))
     second = (f"🎬 Vídeo completo com link clicável: {MAIN_VIDEO_PLACEHOLDER}" if has_full_video
@@ -202,6 +233,7 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
     return "\n".join([
         f"🛒 Link para comprar (Shopee): {affiliate_url}",
         second,
+        *([code_line] if code_line else []),
         f"{display_name} da Shopee — {keyword}.",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
@@ -231,12 +263,13 @@ def slot_posts_facebook(slot: int, date: str = "") -> bool:
 
 
 def build_facebook_description(tracking_url: str, display_name: str, keyword: str, benefit: str,
-                               hashtags: str) -> str:
+                               hashtags: str, code_line: str = "") -> str:
     """Post do Facebook: link de rastreio clicável no topo e no fim, sem preço nem promessa."""
     tags = " ".join(dict.fromkeys(hashtags.split()))
     return "\n".join([
         f"✨ Achadinho da Shopee: {display_name}",
         f"🛒 Clique para ver na Shopee: {tracking_url}",
+        *([code_line] if code_line else []),
         "",
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
@@ -248,6 +281,38 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
         "",
         tags,
     ])
+
+
+def slot_posts_instagram(slot: int, date: str = "") -> bool:
+    """Instagram: mesmos horários do Facebook (3 a 5 por dia); INSTAGRAM_SLOTS fixa outros."""
+    import os
+
+    override = os.getenv("INSTAGRAM_SLOTS", "").strip()
+    if override:
+        return int(slot) in {int(part) for part in re.findall(r"\d+", override)} or int(slot) == 11
+    return slot_posts_facebook(slot, date)
+
+
+def build_instagram_caption(display_name: str, keyword: str, benefit: str, hashtags: str,
+                            code_info: dict | None = None) -> str:
+    """Legenda do Reels: no Instagram link na legenda não é clicável, então vale o código do site."""
+    tags = " ".join(dict.fromkeys([*hashtags.split(), "#achadinhos", "#shopeebrasil"]))
+    if code_info:
+        where = [f"🔎 Código {code_info['code']}: digite no site {code_info['site_label']}",
+                 "(o link do site está na bio)"]
+    else:
+        where = ["🛒 Link para comprar na bio"]
+    return "\n".join([
+        f"✨ Achadinho da Shopee: {display_name}",
+        *where,
+        "",
+        f"{benefit}".strip(),
+        "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+        "",
+        "Contém link de afiliado: podemos receber comissão por compras feitas pelo link, sem custo extra.",
+        "",
+        tags,
+    ])[:2200]
 
 
 def fill_main_video_url(description: str, main_video_id: str) -> str:

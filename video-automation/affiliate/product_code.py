@@ -1,0 +1,103 @@
+"""Código numérico do produto no site principal (achadinhosnainternet.online).
+
+O site (app "AFILIADO SHOPEE") tem a busca "Viu no vídeo? Digite o código" e a página
+/codigo/<n>, que leva ao link de afiliado oficial. Os códigos são dados pelo endpoint
+POST /api/youtube-products {"automation_token": SEO_AGENT_TOKEN, "slot": 1..10}.
+
+Pedimos o código do produto do horário: enviamos também o próprio produto ("product");
+se o site devolver "code" para ele (registro direto) ou o produto vier na lista do horário,
+usamos esse código. Sem token, sem resposta ou sem código: o vídeo sai sem código (nunca falha).
+"""
+from __future__ import annotations
+
+import json
+import os
+
+import requests
+
+CODE_SITE = os.getenv("PRODUCT_CODE_SITE", "https://achadinhosnainternet.online").rstrip("/")
+CODE_SITE_LABEL = CODE_SITE.split("://", 1)[-1]
+MAX_BODY = 2000  # o endpoint aceita até 2048 bytes
+
+
+def automation_token() -> str:
+    for name in ("SEO_AGENT_TOKEN", "SHOPEE_FEED_CRON_SECRET"):
+        value = os.getenv(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
+def request_body(token: str, slot: int, product: dict) -> dict:
+    body = {"automation_token": token, "slot": slot if 1 <= int(slot) <= 10 else 1}
+    item = {
+        "shop_id": str(product.get("shop_id") or ""), "item_id": str(product.get("item_id") or ""),
+        "name": str(product.get("name") or "")[:150], "image_url": str(product.get("image_url") or ""),
+        "product_url": str(product.get("product_url") or ""),
+        "affiliate_url": str(product.get("affiliate_url") or ""),
+        "price_min": product.get("price_min"), "price_max": product.get("price_max"),
+        "rating": product.get("rating"), "sales": product.get("sales"),
+        "shop_name": str(product.get("shop_name") or "")[:80],
+    }
+    if len(json.dumps({**body, "product": item}, ensure_ascii=False).encode("utf-8")) <= MAX_BODY:
+        body["product"] = item
+    return body
+
+
+def code_from_payload(payload: dict, item_id: str) -> tuple[int, str] | None:
+    """Código do nosso produto na resposta: registro direto ou item da lista do horário."""
+    candidates = []
+    if payload.get("code") and str(payload.get("item_id") or item_id) == item_id:
+        candidates.append(payload)
+    if isinstance(payload.get("product"), dict):
+        candidates.append(payload["product"])
+    candidates += [row for row in payload.get("products") or [] if isinstance(row, dict)]
+    for row in candidates:
+        row_item = str(row.get("item_id") or (item_id if row is payload else ""))
+        if row_item != item_id:
+            continue
+        try:
+            code = int(str(row.get("code") or "").strip())
+        except ValueError:
+            continue
+        if 1000 <= code <= 9_999_999:
+            url = str(row.get("code_url") or "")
+            return code, url if url.startswith("https://") else f"{CODE_SITE}/codigo/{code}"
+    return None
+
+
+def fetch_product_code(product: dict, slot: int) -> dict | None:
+    token = automation_token()
+    item_id = str(product.get("item_id") or "").strip()
+    if not token or not item_id:
+        print("PRODUCT_CODE_SKIPPED: configure o secret SEO_AGENT_TOKEN neste repositório.", flush=True)
+        return None
+    try:
+        response = requests.post(f"{CODE_SITE}/api/youtube-products", json=request_body(token, slot, product),
+                                 headers={"Accept": "application/json"}, timeout=90)
+        payload = response.json() if response.content else {}
+    except (requests.RequestException, ValueError) as error:
+        print(f"PRODUCT_CODE_SKIPPED: site sem resposta ({str(error)[:120]}).", flush=True)
+        return None
+    if response.status_code >= 400:
+        reason = response.headers.get("X-Automation-Auth", "") or str(payload.get("error") or "")[:120]
+        print(f"PRODUCT_CODE_SKIPPED: HTTP {response.status_code} {reason}", flush=True)
+        return None
+    found = code_from_payload(payload if isinstance(payload, dict) else {}, item_id)
+    if not found:
+        print(f"PRODUCT_CODE_SKIPPED: o site não devolveu código para o produto {item_id}.", flush=True)
+        return None
+    code, url = found
+    print(f"PRODUCT_CODE_OK: {code} -> {url}", flush=True)
+    return {"code": code, "url": url, "site": CODE_SITE, "site_label": CODE_SITE_LABEL}
+
+
+def spoken_code(code: int | str) -> str:
+    """"1234" falado dígito a dígito ("1 2 3 4"), mais fácil de anotar."""
+    return " ".join(str(code))
+
+
+def code_line(code_info: dict | None) -> str:
+    if not code_info:
+        return ""
+    return f"🔎 Código do produto: {code_info['code']} — digite no site {code_info['site_label']} ({code_info['url']})"
