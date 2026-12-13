@@ -710,7 +710,7 @@ def instagram_configured() -> bool:
 
 def build_instagram_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                             photos: list[Path], title: str, affiliate_url: str, date: str, slot: int,
-                            code_info: dict | None = None) -> dict | None:
+                            code_info: dict | None = None, searches: list[str] | None = None) -> dict | None:
     """Reels do Instagram: fala e mostra o código do produto no site (link na legenda não é clicável)."""
     from shorts import build_instagram_caption, slot_posts_instagram
 
@@ -719,7 +719,8 @@ def build_instagram_package(day: Path, stem: str, display_name: str, keyword: st
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title, affiliate_url,
                                   hashtags, slot=slot, platform="instagram", date=date, code_info=code_info)
-    package.update({"caption": build_instagram_caption(display_name, keyword, benefit, hashtags, code_info)})
+    package.update({"caption": build_instagram_caption(display_name, keyword, benefit, hashtags, code_info,
+                                                              searches)})
     for key in ("description_template", "title"):
         package.pop(key, None)
     print(f"INSTAGRAM_READY: {package['video']} | código={(code_info or {}).get('code') or 'sem código (link na bio)'}",
@@ -921,7 +922,8 @@ def main():
     facebook = build_facebook_package(day, stem, display_name, keyword, benefit, visual_images, title,
                                       affiliate_url, product, args.date, slot, code_info=code_info)
     instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
-                                        affiliate_url, args.date, slot, code_info=code_info)
+                                        affiliate_url, args.date, slot, code_info=code_info,
+                                        searches=related)
 
     metadata = {
         "channel": "shopee", "date": args.date, "slot": slot, "content_id": item_id,

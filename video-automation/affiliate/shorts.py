@@ -293,26 +293,41 @@ def slot_posts_instagram(slot: int, date: str = "") -> bool:
     return slot_posts_facebook(slot, date)
 
 
+PROFILE_PLACEHOLDER = "{PERFIL_INSTAGRAM}"
+
+
 def build_instagram_caption(display_name: str, keyword: str, benefit: str, hashtags: str,
-                            code_info: dict | None = None) -> str:
-    """Legenda do Reels: no Instagram link na legenda não é clicável, então vale o código do site."""
-    tags = " ".join(dict.fromkeys([*hashtags.split(), "#achadinhos", "#shopeebrasil"]))
+                            code_info: dict | None = None, searches: list[str] | None = None) -> str:
+    """Legenda do Reels com SEO do Instagram (a busca do Instagram lê a legenda).
+
+    1ª linha = o que a pessoa busca (produto + "da Shopee" + categoria); depois o caminho para
+    comprar: perfil -> link da bio (link na legenda não é clicável) e o código do site.
+    Palavras-chave em frases naturais, buscas relacionadas e até 5 hashtags relevantes.
+    O @perfil entra no lugar de PROFILE_PLACEHOLDER na hora de publicar.
+    """
+    name = str(display_name or "").strip()
+    keyword = str(keyword or "").strip()
+    category = "" if "shopee" in keyword.casefold() else f" de {keyword}"
+    lines = [
+        f"{name} da Shopee: achadinho{category} 🛒",
+        f"👉 Para comprar: toque em {PROFILE_PLACEHOLDER} e clique no link da biografia.",
+    ]
     if code_info:
-        where = [f"🔎 Código {code_info['code']}: digite no site {code_info['site_label']}",
-                 "(o link do site está na bio)"]
-    else:
-        where = ["🛒 Link para comprar na bio"]
-    return "\n".join([
-        f"✨ Achadinho da Shopee: {display_name}",
-        *where,
+        lines.append(f"🔎 No site, digite o código {code_info['code']} ({code_info['site_label']}).")
+    lines += [
         "",
         f"{benefit}".strip(),
-        "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
-        "",
-        "Contém link de afiliado: podemos receber comissão por compras feitas pelo link, sem custo extra.",
-        "",
-        tags,
-    ])[:2200]
+        f"Veja fotos de {name} e confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+    ]
+    extra = [q for q in (searches or []) if q and q.casefold() != name.casefold()][:4]
+    seo_terms = list(dict.fromkeys([f"{name} shopee", *([f"{keyword} shopee"] if category else []),
+                                    *extra, "achadinhos da shopee"]))
+    lines += ["", "Buscas: " + " · ".join(seo_terms)]
+    lines += ["", "Salve para ver depois e siga para mais achadinhos todos os dias.",
+              "Contém link de afiliado: podemos receber comissão por compras feitas pelo link, sem custo extra."]
+    tags = list(dict.fromkeys([*hashtags.split(), "#achadinhos", "#achadinhosshopee"]))[:5]
+    lines += ["", " ".join(tags)]
+    return "\n".join(lines)[:2200]
 
 
 def fill_main_video_url(description: str, main_video_id: str) -> str:

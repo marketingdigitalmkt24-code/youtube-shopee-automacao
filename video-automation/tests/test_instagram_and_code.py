@@ -71,10 +71,21 @@ class InstagramTextTests(unittest.TestCase):
         self.assertIn("bio", shorts.build_short_narration("Mini Ventilador", "casa", platform="instagram"))
 
     def test_caption_has_code_and_no_clickable_promise(self):
-        caption = shorts.build_instagram_caption("Mini Ventilador", "casa", "Ótimo.", "#AchadinhosShopee #Shopee", CODE)
-        self.assertIn("Código 4821", caption)
-        self.assertIn("achadinhosnainternet.online", caption)
-        self.assertLessEqual(caption.count("#"), 30)
+        caption = shorts.build_instagram_caption("Mini Ventilador", "casa", "Ótimo.", "#AchadinhosShopee #Shopee", CODE,
+                                                 ["mini ventilador portatil", "ventilador de mesa"])
+        lines = caption.splitlines()
+        self.assertEqual(lines[0], "Mini Ventilador da Shopee: achadinho de casa 🛒")
+        self.assertIn(shorts.PROFILE_PLACEHOLDER, lines[1])
+        self.assertIn("biografia", lines[1])
+        self.assertIn("código 4821", lines[2])
+        self.assertIn("Buscas: Mini Ventilador shopee · casa shopee · mini ventilador portatil", caption)
+        self.assertLessEqual(caption.count("#"), 5)
+
+    def test_profile_is_filled_at_publish_time(self):
+        import upload_instagram
+
+        caption = shorts.build_instagram_caption("Mini", "casa", "b", "#a", None)
+        self.assertIn("toque em @achadinhos.na.internet_", upload_instagram.fill_profile(caption, "achadinhos.na.internet_"))
 
     def test_short_and_facebook_descriptions_keep_link_first(self):
         line = product_code.code_line(CODE)
