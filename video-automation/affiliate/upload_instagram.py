@@ -90,13 +90,15 @@ def validate_instagram(metadata: dict) -> dict:
     return package
 
 
-def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
+def publish_media(token: str, account_id: str, video: Path, caption: str = "", kind: str = "REELS") -> str:
+    """Reels (com legenda) ou Stories (vídeo vertical, sem legenda) por upload direto do arquivo."""
     host = graph_host(token)
-    response = requests.post(f"{host}/{VERSION}/{account_id}/media", data={
-        "media_type": "REELS", "upload_type": "resumable", "caption": caption,
-        "share_to_feed": "true", "access_token": token}, timeout=60)
+    fields = {"media_type": kind, "upload_type": "resumable", "access_token": token}
+    if kind == "REELS":
+        fields.update({"caption": caption, "share_to_feed": "true"})
+    response = requests.post(f"{host}/{VERSION}/{account_id}/media", data=fields, timeout=60)
     if response.status_code >= 400 or not response.json().get("id"):
-        raise RuntimeError(f"Instagram recusou o Reels: {api_error(response)}")
+        raise RuntimeError(f"Instagram recusou o {kind}: {api_error(response)}")
     container = str(response.json()["id"])
     upload_uri = str(response.json().get("uri") or f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{container}")
     data = video.read_bytes()
@@ -119,6 +121,17 @@ def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
     if response.status_code >= 400 or not response.json().get("id"):
         raise RuntimeError(f"Instagram não publicou: {api_error(response)}")
     return str(response.json()["id"])
+
+
+def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
+    return publish_media(token, account_id, video, caption, "REELS")
+
+
+def fill_profile(caption: str, username: str) -> str:
+    from shorts import PROFILE_PLACEHOLDER
+
+    handle = f"@{username}" if username else "o nosso perfil"
+    return caption.replace(PROFILE_PLACEHOLDER, handle)
 
 
 def publishing_quota(token: str, account_id: str) -> str:
@@ -182,13 +195,15 @@ def main(argv=None) -> int:
     marker = f"{'test-' if args.test else ''}instagram-{args.date}-slot-{args.slot:02d}-product-{content_id}.json"
     if args.dry_run:
         print(f"INSTAGRAM_PUBLISH_PERMISSION: {publishing_quota(token, account_id)}", flush=True)
+        for line in fill_profile(package["caption"], username).splitlines():
+            print(f"INSTAGRAM_CAPTION| {line}", flush=True)
         print("INSTAGRAM_DRY_RUN_OK: vídeo, legenda e conta validados; nada publicado.", flush=True)
         return 0
     if release_marker_exists("shopee", args.date, marker):
         print(f"INSTAGRAM_SKIP_DUPLICATE: {marker}", flush=True)
         return 0
     try:
-        media_id = publish_reel(token, account_id, Path(package["video"]), package["caption"])
+        media_id = publish_reel(token, account_id, Path(package["video"]), fill_profile(package["caption"], username))
     except (RuntimeError, requests.RequestException) as error:
         print(f"::error::Instagram não publicou {args.date} slot {args.slot}: {str(error)[:300]}", flush=True)
         raise
@@ -199,7 +214,28 @@ def main(argv=None) -> int:
         "product_code": package.get("product_code"), "test": args.test,
     })
     print(f"INSTAGRAM_PUBLISH_OK: {link or media_id}", flush=True)
+    publish_story(token, account_id, package, args, content_id)
     return 0
+
+
+def publish_story(token: str, account_id: str, package: dict, args, content_id: str) -> None:
+    """Stories com o mesmo vídeo vertical (código na tela). Falha aqui nunca desfaz o Reels."""
+    if os.getenv("INSTAGRAM_STORIES", "1").strip() == "0":
+        return
+    marker = f"{'test-' if args.test else ''}instagram-story-{args.date}-slot-{args.slot:02d}-product-{content_id}.json"
+    if release_marker_exists("shopee", args.date, marker):
+        print(f"INSTAGRAM_STORY_SKIP_DUPLICATE: {marker}", flush=True)
+        return
+    try:
+        story_id = publish_media(token, account_id, Path(package["video"]), kind="STORIES")
+    except (RuntimeError, requests.RequestException) as error:
+        print(f"::warning::Stories não publicado ({args.date} slot {args.slot}): {str(error)[:300]}", flush=True)
+        return
+    upload_release_marker("shopee", args.date, marker, {
+        "platform": "instagram_story", "instagram_media_id": story_id, "date": args.date, "slot": args.slot,
+        "content_id": content_id, "product_code": package.get("product_code"), "test": args.test,
+    })
+    print(f"INSTAGRAM_STORY_OK: {story_id}", flush=True)
 
 
 if __name__ == "__main__":
