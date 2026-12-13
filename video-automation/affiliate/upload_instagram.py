@@ -121,6 +121,20 @@ def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
     return str(response.json()["id"])
 
 
+def publishing_quota(token: str, account_id: str) -> str:
+    """Só leitura: exige instagram_content_publish; confirma a permissão sem publicar."""
+    try:
+        response = requests.get(f"{graph_host(token)}/{VERSION}/{account_id}/content_publishing_limit",
+                                params={"fields": "quota_usage,config", "access_token": token}, timeout=30)
+    except requests.RequestException as error:
+        return f"não verificado ({str(error)[:100]})"
+    if response.status_code >= 400:
+        return f"SEM PERMISSÃO para publicar: {api_error(response)[:200]}"
+    data = (response.json().get("data") or [{}])[0]
+    total = (data.get("config") or {}).get("quota_total", "?")
+    return f"ok ({data.get('quota_usage', 0)}/{total} posts nas últimas 24 h)"
+
+
 def permalink(token: str, media_id: str) -> str:
     try:
         response = requests.get(f"{graph_host(token)}/{VERSION}/{media_id}",
@@ -167,6 +181,7 @@ def main(argv=None) -> int:
     content_id = str(metadata.get("content_id") or "")
     marker = f"{'test-' if args.test else ''}instagram-{args.date}-slot-{args.slot:02d}-product-{content_id}.json"
     if args.dry_run:
+        print(f"INSTAGRAM_PUBLISH_PERMISSION: {publishing_quota(token, account_id)}", flush=True)
         print("INSTAGRAM_DRY_RUN_OK: vídeo, legenda e conta validados; nada publicado.", flush=True)
         return 0
     if release_marker_exists("shopee", args.date, marker):
