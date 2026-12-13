@@ -90,13 +90,23 @@ def fetch_product_code(product: dict, slot: int) -> dict | None:
     try:
         response = requests.post(f"{CODE_SITE}/api/youtube-products", json=request_body(token, slot, product),
                                  headers={"Accept": "application/json"}, timeout=90)
-        payload = response.json() if response.content else {}
-    except (requests.RequestException, ValueError) as error:
+    except requests.RequestException as error:
         print(f"PRODUCT_CODE_SKIPPED: site sem resposta ({str(error)[:120]}).", flush=True)
         return None
+    try:
+        payload = response.json() if response.content else {}
+    except ValueError:
+        payload = {}
     if response.status_code >= 400:
-        reason = response.headers.get("X-Automation-Auth", "") or str(payload.get("error") or "")[:120]
+        # 401 do site vem em texto puro ("Unauthorized"); o motivo fica no cabeçalho X-Automation-Auth
+        # (token diferente entre GitHub e Lovable: compara só os 6 primeiros hex do SHA-256, nunca o valor).
+        error_text = payload.get("error") if isinstance(payload, dict) else ""
+        reason = response.headers.get("X-Automation-Auth", "") or str(error_text or response.text or "")[:120]
+        reason = reason.split(";headers=")[0]
         print(f"PRODUCT_CODE_SKIPPED: HTTP {response.status_code} {reason}", flush=True)
+        return None
+    if not isinstance(payload, dict) or not payload:
+        print(f"PRODUCT_CODE_SKIPPED: resposta do site não é JSON (HTTP {response.status_code}).", flush=True)
         return None
     found = code_from_payload(payload if isinstance(payload, dict) else {}, item_id)
     if not found:
