@@ -1,0 +1,38 @@
+name: TEMP — teste do Instagram extra (dry-run, só no branch)
+on:
+  push:
+    branches: ["claude/instagram-extra-**"]
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [image, carousel, story, reels]
+    env:
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN || secrets.INSTAGRAM_TOKEN || secrets.INSTAGRAM_PAGE_TOKEN }}
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID || secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID || secrets.INSTAGRAM_USER_ID || vars.INSTAGRAM_ACCOUNT_ID }}
+      SEO_AGENT_TOKEN: ${{ secrets.SEO_AGENT_TOKEN || secrets.SHOPEE_FEED_CRON_SECRET }}
+      AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+          python -m pip install -q -r video-automation/affiliate/requirements.txt
+      - run: python video-automation/affiliate/instagram_extra.py run --index 1 --kind ${{ matrix.kind }} --dry-run
+      - run: python video-automation/affiliate/instagram_extra.py due; echo "exit=$?"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arte-${{ matrix.kind }}
+          path: video-automation/output/affiliate/shopee/*/instagram-extra-*/*.jpg
+          if-no-files-found: ignore

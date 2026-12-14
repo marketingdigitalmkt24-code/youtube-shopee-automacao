@@ -1,0 +1,79 @@
+name: Instagram — posts extras (imagem, carrossel, Reels, Stories)
+run-name: "Instagram extra — ${{ github.event_name }} item=${{ inputs.index || 'agora' }} ${{ inputs.kind || '' }}${{ inputs.dry_run && ' (teste sem publicar)' || '' }}"
+
+# Disparado pelo heartbeat (shopee-heartbeat.yml) quando um item extra está na hora.
+# Sem produção paralela: um post por vez.
+on:
+  workflow_dispatch:
+    inputs:
+      index:
+        description: "Item do dia (1..N); vazio = o item na hora agora"
+        required: false
+        type: string
+      kind:
+        description: "Forçar o formato (teste)"
+        required: false
+        type: choice
+        options: ["", "image", "carousel", "reels", "story"]
+      date:
+        description: "Data de São Paulo (AAAA-MM-DD); vazio = hoje"
+        required: false
+        type: string
+      dry_run:
+        description: "Teste: gerar e validar sem publicar"
+        required: false
+        type: boolean
+        default: false
+      test:
+        description: "Teste real: publica agora (marcador test-...)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-extra
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN || secrets.INSTAGRAM_TOKEN || secrets.INSTAGRAM_PAGE_TOKEN }}
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID || secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID || secrets.INSTAGRAM_USER_ID || vars.INSTAGRAM_ACCOUNT_ID }}
+      INSTAGRAM_EXTRA_PER_DAY: ${{ vars.INSTAGRAM_EXTRA_PER_DAY || '22' }}
+      SEO_AGENT_TOKEN: ${{ secrets.SEO_AGENT_TOKEN || secrets.SHOPEE_FEED_CRON_SECRET }}
+      AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg, fonts and Python dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+          python -m pip install -q -r video-automation/affiliate/requirements.txt
+      - name: Gerar e publicar o post extra
+        env:
+          ITEM_INDEX: ${{ inputs.index }}
+          ITEM_KIND: ${{ inputs.kind }}
+          ITEM_DATE: ${{ inputs.date }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          TEST: ${{ inputs.test && 'true' || 'false' }}
+        run: |
+          args=(run)
+          if [ -n "$ITEM_INDEX" ]; then args+=(--index "$ITEM_INDEX"); fi
+          if [ -n "$ITEM_KIND" ]; then args+=(--kind "$ITEM_KIND"); fi
+          if [ -n "$ITEM_DATE" ]; then args+=(--date "$ITEM_DATE"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$TEST" = "true" ]; then args+=(--test); fi
+          python video-automation/affiliate/instagram_extra.py "${args[@]}"
