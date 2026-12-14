@@ -19,6 +19,26 @@ import upload_facebook
 TRACK = "https://s.shopee.com.br/FBtrack1"
 
 
+class FacebookPageTokenTests(unittest.TestCase):
+    @staticmethod
+    def _get(responses):
+        def fake(url, params=None, timeout=None):
+            response = MagicMock()
+            response.json.return_value = responses[url.rsplit("/", 1)[-1]]
+            return response
+        return fake
+
+    def test_user_token_is_exchanged_for_page_token(self):
+        fake = self._get({"me": {"id": "999"}, "123": {"access_token": "PAGE"}})
+        with patch.object(upload_facebook.requests, "get", side_effect=fake):
+            self.assertEqual(upload_facebook.page_token("123", "USER"), "PAGE")
+
+    def test_page_token_is_kept(self):
+        fake = self._get({"me": {"id": "123"}})
+        with patch.object(upload_facebook.requests, "get", side_effect=fake):
+            self.assertEqual(upload_facebook.page_token("123", "PAGE"), "PAGE")
+
+
 class FacebookBuildersTests(unittest.TestCase):
     def test_facebook_narration_asks_to_click_description_link(self):
         text = shorts.build_short_narration("Mop Spray", "limpeza", platform="facebook")

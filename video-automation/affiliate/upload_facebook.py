@@ -63,6 +63,28 @@ def publish_video(page_id: str, token: str, video: Path, title: str, description
     return str(payload["id"])
 
 
+def page_token(page_id: str, token: str) -> str:
+    """Token da página para publicar vídeo.
+
+    Se o secret tem um token de USUÁRIO (ex.: o mesmo token cadastrado para o Instagram),
+    troca pelo token da página via /{page_id}?fields=access_token (precisa de pages_show_list).
+    Em qualquer falha devolve o token original (o erro aparece na publicação).
+    """
+    try:
+        me = requests.get(f"{GRAPH}/me", params={"fields": "id", "access_token": token}, timeout=30).json()
+        if str(me.get("id") or "") == page_id:
+            return token
+        page = requests.get(f"{GRAPH}/{page_id}", params={"fields": "access_token", "access_token": token},
+                            timeout=30).json()
+        derived = str(page.get("access_token") or "")
+        if derived:
+            print("FACEBOOK_PAGE_TOKEN_DERIVED: token de usuário trocado pelo token da página.", flush=True)
+            return derived
+    except (requests.RequestException, ValueError):
+        pass
+    return token
+
+
 def token_report(page_id: str, token: str) -> str:
     """Diagnóstico só de leitura (nunca mostra o token): tipo, validade, escopos e se é da página certa."""
     parts = []
@@ -130,6 +152,7 @@ def main(argv=None) -> int:
     package = validate_facebook(metadata)
     content_id = str(metadata.get("content_id") or "")
     marker = facebook_marker_name(args.date, args.slot, content_id, test=args.test)
+    token = page_token(page_id, token)
     if args.dry_run:
         print(f"FACEBOOK_TOKEN_CHECK: {token_report(page_id, token)}", flush=True)
         print("FACEBOOK_DRY_RUN_OK: vídeo e descrição validados; nada publicado.", flush=True)
