@@ -63,6 +63,33 @@ def publish_video(page_id: str, token: str, video: Path, title: str, description
     return str(payload["id"])
 
 
+def token_report(page_id: str, token: str) -> str:
+    """Diagnóstico só de leitura (nunca mostra o token): tipo, validade, escopos e se é da página certa."""
+    parts = []
+    try:
+        me = requests.get(f"{GRAPH}/me", params={"fields": "id,name", "access_token": token}, timeout=30).json()
+        if me.get("id"):
+            kind = "token da PÁGINA certa" if str(me["id"]) == page_id else f"token de outro perfil/página ({me.get('name')})"
+            parts.append(f"{kind}")
+        else:
+            parts.append(f"/me falhou: {(me.get('error') or {}).get('message', '')[:120]}")
+        info = requests.get(f"{GRAPH}/debug_token", params={"input_token": token, "access_token": token},
+                            timeout=30).json().get("data") or {}
+        if info:
+            expires = info.get("expires_at") or 0
+            parts.append(f"tipo={info.get('type')} válido={info.get('is_valid')} "
+                         f"expira={'nunca' if not expires else expires}")
+            scopes = set(info.get("scopes") or [])
+            parts.append("escopos=" + ",".join(sorted(scopes)))
+            missing = [s for s in ("pages_manage_posts", "pages_read_engagement", "pages_show_list")
+                       if s not in scopes]
+            if missing:
+                parts.append("FALTAM=" + ",".join(missing))
+    except (requests.RequestException, ValueError) as error:
+        parts.append(f"diagnóstico indisponível ({str(error)[:80]})")
+    return " | ".join(parts)
+
+
 def video_permalink(video_id: str, token: str) -> str:
     try:
         response = requests.get(f"{GRAPH}/{video_id}", params={"fields": "permalink_url", "access_token": token},
@@ -104,6 +131,7 @@ def main(argv=None) -> int:
     content_id = str(metadata.get("content_id") or "")
     marker = facebook_marker_name(args.date, args.slot, content_id, test=args.test)
     if args.dry_run:
+        print(f"FACEBOOK_TOKEN_CHECK: {token_report(page_id, token)}", flush=True)
         print("FACEBOOK_DRY_RUN_OK: vídeo e descrição validados; nada publicado.", flush=True)
         return 0
     if release_marker_exists("shopee", args.date, marker):
@@ -117,6 +145,7 @@ def main(argv=None) -> int:
             hint = (" Token da página expirado ou sem permissão: gere um token de página que NÃO expira "
                     "(token de usuário de longa duração -> /me/accounts) com pages_manage_posts, "
                     "pages_read_engagement e pages_show_list e atualize o secret FACEBOOK_PAGE_TOKEN.")
+        print(f"FACEBOOK_TOKEN_CHECK: {token_report(page_id, token)}", flush=True)
         print(f"::error::Facebook não publicou {args.date} slot {args.slot}: {str(error)[:300]}{hint}", flush=True)
         raise
     permalink = video_permalink(video_id, token)
