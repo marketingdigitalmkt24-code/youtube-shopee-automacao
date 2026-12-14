@@ -527,7 +527,21 @@ def is_eligible_product(product: dict) -> bool:
     return len(re.findall(r"[A-Za-zÀ-ÿ]{3,}", str(product.get("name") or ""))) >= 2
 
 
-def rank_products(products: list[dict], mode: str = "best") -> list[dict]:
+LEARNING_BOOST_MAX = 4.0
+
+
+def learning_boost(product: dict, learnings: dict | None) -> float:
+    """Aprendizado do próprio canal (learnings-shopee.json, views/dia reais): termos que já
+    trouxeram audiência ganham até +4 pontos; termos fracos perdem até -4. Peso pequeno
+    perto de vendas/avaliação (~30-40 pontos) para não matar a exploração de temas novos."""
+    if not learnings:
+        return 0.0
+    from youtube_agent_research import term_boost
+    raw = term_boost(str(product.get("name") or ""), learnings) * 3
+    return round(max(-LEARNING_BOOST_MAX, min(LEARNING_BOOST_MAX, raw)), 3)
+
+
+def rank_products(products: list[dict], mode: str = "best", learnings: dict | None = None) -> list[dict]:
     """Ordena as ofertas conforme o modo; inelegíveis só no fim (nunca zera a lista).
 
     mode="best"   -> pontuação (vendas, avaliação, comissão, nome): Trends e mais vendidos;
@@ -543,7 +557,8 @@ def rank_products(products: list[dict], mode: str = "best") -> list[dict]:
         item_id = str(product.get("item_id") or "")
         if item_id and item_id not in seen:
             seen.add(item_id)
-            product["quality_score"] = product_score(product)
+            product["learning_boost"] = learning_boost(product, learnings)
+            product["quality_score"] = round(product_score(product) + product["learning_boost"], 3)
             unique.append(product)
     eligible = [item for item in unique if is_eligible_product(item)]
     rest = [item for item in unique if not is_eligible_product(item)]
@@ -579,6 +594,13 @@ def main() -> None:
     if selected_mode not in ("google_trends", "best_selling", "recent"):
         raise ValueError(f"SHOPEE_DISCOVERY_MODE inválido: {selected_mode}")
     checked_trends, checked_viral = [], []
+    learnings: dict = {}
+    if os.getenv("SHOPEE_LEARNING_BOOST", "1").strip() != "0":
+        try:
+            from youtube_agent_research import load_learnings
+            learnings = load_learnings("shopee")
+        except Exception as error:  # aprendizado é opcional: nunca bloqueia a escolha do produto
+            print(f"LEARNING_BOOST_SKIPPED: {type(error).__name__}")
     if selected_mode == "google_trends":
         # 1º radar viral (Shorts em alta no nicho), 2º Google Trends, 3º mais vendidos.
         products = []
@@ -593,7 +615,8 @@ def main() -> None:
                 # Ordem: produto exato do Short viral (link) > nome do produto no título > reserva.
                 linked = [p for p in viral if p.get("viral_match") == "link"]
                 titled = [p for p in viral if p.get("viral_match") != "link"]
-                products = rank_products(linked) + rank_products(titled) + rank_products(backup)
+                products = (rank_products(linked, learnings=learnings) + rank_products(titled, learnings=learnings)
+                            + rank_products(backup, learnings=learnings))
         discovery_mode = "viral_radar_crosschecked"
         if not products:
             products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
@@ -611,7 +634,8 @@ def main() -> None:
         seen_ids: set[str] = set()
         products = [p for p in products if not (str(p.get("item_id")) in seen_ids or seen_ids.add(str(p.get("item_id"))))]
     else:
-        products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best")
+        products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best",
+                                 learnings=learnings)
     print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
     for product in products[:5]:
         print(
@@ -620,6 +644,7 @@ def main() -> None:
             f"rating={product.get('rating')} commission={product.get('commission_rate')} "
             f"offer_start={product.get('offer_start_time')} "
             f"viral={(product.get('viral_reference') or {}).get('views_per_hour')} "
+            f"learning={product.get('learning_boost')} "
             f"| {str(product.get('name'))[:80]}"
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)

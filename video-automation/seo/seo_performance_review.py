@@ -30,6 +30,18 @@ from youtube_agent_research import (TITLE_VISIBLE, profile, terms, viral_product
 
 API = "https://www.googleapis.com/youtube/v3"
 MIN_AGE_DAYS = 1.0
+BREAKOUT_RATIO = 2.0        # ≥ 2x a mediana de views/dia = candidato a desempenho elevado
+BREAKOUT_MIN_VPD = 1.0      # piso: com mediana < 0,5, "2x" seria qualquer vídeo com 1 view
+
+
+def title_category(title: str) -> str:
+    """Categoria do título do canal ("Produto da Shopee: gancho | categoria #shorts")."""
+    parts = re.sub(r"(?i)#shorts", "", str(title or "")).rsplit("|", 1)
+    return parts[1].strip().lower() if len(parts) == 2 else ""
+
+
+def title_format(title: str) -> str:
+    return "short" if "#shorts" in str(title or "").lower() else "horizontal"
 
 
 def access_token(refresh_env: str) -> str:
@@ -98,6 +110,8 @@ def summarize(videos: list[dict], channel: str, now: datetime | None = None) -> 
             "views_per_day": round(views / max(age, 1.0), 3),
             "engagement": round((likes + comments) / max(views, 1), 4),
             "age_days": round(age, 1),
+            "category": title_category(snippet.get("title", "")),
+            "format": title_format(snippet.get("title", "")),
         })
     result = {"channel": channel, "generated_at": now.isoformat(timespec="seconds"),
               "videos_analyzed": len(rows), "boost_terms": {}, "weak_terms": {},
@@ -142,6 +156,36 @@ def summarize(videos: list[dict], channel: str, now: datetime | None = None) -> 
             result["short_hook_scores"][hook] = {"videos": len(hits),
                                                  "views_per_day": round(statistics.mean(hits), 3)}
 
+    # Categorias (sufixo "| categoria" do título): mesma conta conservadora dos termos.
+    by_category: dict[str, list[float]] = {}
+    for r in rows:
+        if r["category"]:
+            by_category.setdefault(r["category"], []).append(r["views_per_day"])
+    result["category_scores"] = {
+        cat: {"videos": len(values), "views_per_day": round(statistics.mean(values), 3),
+              "lift": round(max(-1.0, min(1.5, math.log2(max(statistics.mean(values), 0.01) / baseline)))
+                            * min(1.0, len(values) / 6), 3)}
+        for cat, values in sorted(by_category.items(), key=lambda kv: -statistics.mean(kv[1]))}
+
+    # Detecção de vídeos fora da curva (≥ 2x a mediana, com piso): o que eles têm em comum?
+    threshold = max(BREAKOUT_RATIO * result["median_views_per_day"], BREAKOUT_MIN_VPD)
+    median = max(result["median_views_per_day"], 0.01)
+    breakouts = sorted((r for r in rows if r["views_per_day"] >= threshold), key=lambda r: -r["views_per_day"])
+    hooks = profile(channel)["hooks"] + profile(channel).get("short_hooks", [])
+    result["breakout_threshold"] = round(threshold, 3)
+    result["breakout_videos"] = [{
+        "id": r["id"], "title": r["title"], "views": r["views"], "views_per_day": r["views_per_day"],
+        "x_median": round(r["views_per_day"] / median, 1), "category": r["category"], "format": r["format"],
+        "hook": next((h for h in hooks if h.lower() in r["title"].lower()), ""),
+    } for r in breakouts[:20]]
+    if breakouts:
+        share = {}
+        for r in breakouts:
+            share[r["category"] or "sem categoria"] = share.get(r["category"] or "sem categoria", 0) + 1
+        result["breakout_categories"] = dict(sorted(share.items(), key=lambda kv: -kv[1]))
+        shorts_share = round(100 * sum(1 for r in breakouts if r["format"] == "short") / len(breakouts))
+        result["breakout_short_share"] = shorts_share
+
     ordered = sorted(rows, key=lambda r: -r["views_per_day"])
     keep = ("id", "title", "views", "views_per_day", "engagement")
     result["top_videos"] = [{k: r[k] for k in keep} for r in ordered[:10]]
@@ -163,6 +207,16 @@ def summarize(videos: list[dict], channel: str, now: datetime | None = None) -> 
     if scored_hooks:
         best = max(scored_hooks, key=lambda h: scored_hooks[h]["views_per_day"])
         recs.append(f"Gancho de título com melhor resultado: “{best}”.")
+    if breakouts:
+        top = ", ".join(f"{cat} ({n})" for cat, n in list(result["breakout_categories"].items())[:4])
+        recs.append(f"{len(breakouts)} vídeos fora da curva (≥ {result['breakout_threshold']} views/dia, "
+                    f"{BREAKOUT_RATIO:g}x a mediana); categorias: {top}; {result['breakout_short_share']}% são Shorts.")
+    strong = [c for c, v in result["category_scores"].items() if v["videos"] >= 3 and v["lift"] >= 0.3]
+    weak_cats = [c for c, v in result["category_scores"].items() if v["videos"] >= 3 and v["lift"] <= -0.5]
+    if strong:
+        recs.append("Categorias acima da média: " + ", ".join(strong[:5]) + ".")
+    if weak_cats:
+        recs.append("Categorias abaixo da média: " + ", ".join(weak_cats[:5]) + ".")
     zero = sum(1 for r in rows if r["views"] == 0)
     if zero >= max(3, len(rows) // 3):
         recs.append(f"{zero} vídeos estão sem visualizações: revise se as palavras-chave têm busca "
@@ -184,6 +238,17 @@ def report_markdown(data: dict) -> str:
                   "| Short | Canal | Views/hora | Produto extraído |", "|---|---|---|---|"]
         lines += [f"| [{v['title']}](https://youtu.be/{v['video_id']}) | {v.get('channel_title', '')} | "
                   f"{v.get('views_per_hour')} | {v.get('product') or '—'} |" for v in viral]
+    breakouts = data.get("breakout_videos") or []
+    if breakouts:
+        lines += ["", f"## Vídeos fora da curva (≥ {data.get('breakout_threshold')} views/dia)", "",
+                  "| Vídeo | Views/dia | x mediana | Categoria | Formato | Gancho |", "|---|---|---|---|---|---|"]
+        lines += [f"| [{v['title']}](https://youtu.be/{v['id']}) | {v['views_per_day']} | {v['x_median']} | "
+                  f"{v['category'] or '—'} | {v['format']} | {v['hook'] or '—'} |" for v in breakouts]
+    cats = data.get("category_scores") or {}
+    if cats:
+        lines += ["", "## Desempenho por categoria", "", "| Categoria | Vídeos | Views/dia (média) | Peso |",
+                  "|---|---|---|---|"]
+        lines += [f"| {c} | {v['videos']} | {v['views_per_day']} | {v['lift']} |" for c, v in cats.items()]
     for key, label in (("top_videos", "Melhores vídeos"), ("low_videos", "Vídeos com menor alcance")):
         lines += ["", f"## {label}", "", "| Vídeo | Views | Views/dia |", "|---|---|---|"]
         lines += [f"| [{v['title']}](https://youtu.be/{v['id']}) | {v['views']} | {v['views_per_day']} |"

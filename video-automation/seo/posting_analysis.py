@@ -128,12 +128,36 @@ def analytics_overview(token: str, today: str, days: int = 28) -> dict:
     daily = report(metrics="views,estimatedMinutesWatched,subscribersGained", dimensions="day", sort="day")
     traffic = report(metrics="views", dimensions="insightTrafficSourceType", sort="-views")
     total = sum(int(row[1]) for row in traffic) or 1
+    try:  # prioridade 1 do canal: quanto vem de quem ainda não é inscrito
+        audience = report(metrics="views,estimatedMinutesWatched", dimensions="subscribedStatus")
+    except RuntimeError as error:
+        print(f"YOUTUBE_ANALYTICS_AUDIENCE_SKIPPED: {str(error)[:160]}")
+        audience = []
     return {
+        "audience": audience_split(audience),
         "period": f"{start} a {end}",
         "daily": {row[0]: {"views": int(row[1]), "minutes": int(row[2]), "subscribers": int(row[3])} for row in daily},
         "traffic": [{"source": row[0], "name": TRAFFIC_NAMES.get(row[0], row[0]), "views": int(row[1]),
                      "share": round(100 * int(row[1]) / total, 1)} for row in traffic],
     }
+
+
+NEW_AUDIENCE_GOALS = (70, 80, 90)   # metas internas progressivas (% de views de não inscritos)
+
+
+def audience_split(rows: list[list]) -> dict:
+    """Linhas [subscribedStatus, views, minutos] -> views de inscritos x não inscritos."""
+    data = {str(row[0]): {"views": int(row[1]), "minutes": int(row[2])} for row in rows if len(row) >= 3}
+    new = data.get("UNSUBSCRIBED", {"views": 0, "minutes": 0})
+    old = data.get("SUBSCRIBED", {"views": 0, "minutes": 0})
+    total = new["views"] + old["views"]
+    if not total:
+        return {}
+    share = round(100 * new["views"] / total, 1)
+    goal = next((g for g in NEW_AUDIENCE_GOALS if share < g), None)
+    return {"non_subscriber_views": new["views"], "subscriber_views": old["views"],
+            "non_subscriber_minutes": new["minutes"], "subscriber_minutes": old["minutes"],
+            "non_subscriber_share": share, "next_goal": goal}
 
 
 def report_markdown(experiment: dict, today: str) -> str:
@@ -161,6 +185,16 @@ def report_markdown(experiment: dict, today: str) -> str:
         lines.append(f"| {day} | {row.get('planned', '')} | {row.get('shorts', '')} | {row.get('horizontals', '')} | "
                      f"{row.get('views_now', '')} | {row.get('views_d3', '—')} |")
     analytics = experiment.get("analytics") or {}
+    audience = analytics.get("audience") or {}
+    if audience:
+        goal = (f"próxima meta interna: {audience['next_goal']}%" if audience.get("next_goal")
+                else "acima de todas as metas internas (70/80/90%)")
+        lines += ["", f"## Público novo (YouTube Analytics, {analytics['period']})", "",
+                  "| Quem assistiu | Views | Minutos assistidos |", "|---|---|---|",
+                  f"| Não inscritos | {audience['non_subscriber_views']} | {audience['non_subscriber_minutes']} |",
+                  f"| Inscritos | {audience['subscriber_views']} | {audience['subscriber_minutes']} |", "",
+                  f"**{audience['non_subscriber_share']}% das views vêm de quem não é inscrito** ({goal}; "
+                  "metas são referência interna, não garantia)."]
     if analytics.get("traffic"):
         lines += ["", f"## De onde vêm as visualizações (YouTube Analytics, {analytics['period']})", "",
                   "| Origem | Views | % |", "|---|---|---|"]
@@ -192,7 +226,8 @@ def main(argv=None) -> int:
     try:
         experiment["analytics"] = analytics_overview(token, args.today)
         print(f"YOUTUBE_ANALYTICS_OK: {len(experiment['analytics']['daily'])} dias, "
-              f"{len(experiment['analytics']['traffic'])} origens de tráfego")
+              f"{len(experiment['analytics']['traffic'])} origens de tráfego | "
+              f"não inscritos={experiment['analytics'].get('audience', {}).get('non_subscriber_share')}%")
     except Exception as error:  # escopo yt-analytics.readonly ausente ou API desligada
         print(f"YOUTUBE_ANALYTICS_SKIPPED: {str(error)[:200]}")
     daily_plan.EXPERIMENT_PATH.write_text(json.dumps(experiment, ensure_ascii=False, indent=2, sort_keys=True) + "\n",

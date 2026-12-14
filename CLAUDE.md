@@ -70,5 +70,8 @@ autocomplete, link repetido no fim, até 4 hashtags. Tags do autocomplete filtra
 ## Fluxo de trabalho
 Branch → commit → dry-run → PR → merge squash no `main`. Outras sessões commitam aqui (heartbeat/watchdog): `git fetch` + rebase antes do PR.
 
+## Checkpoint
+Estado, decisões e pendências em `CHECKPOINT.md` (ler no início de cada sessão e atualizar ao fim).
+
 ## O que ainda dá para trazer do canal Instagram
 - Cron de recuperação a cada 30 min com `next_due_slot.py` (hoje a recuperação depende do watchdog).
