@@ -193,13 +193,14 @@ CAROUSEL_SIZE = 5
 
 def carousel_caption(items: list[dict]) -> str:
     """Legenda do carrossel "N achadinhos": cada produto com o seu código do site."""
-    from shorts import PROFILE_PLACEHOLDER
+    from shorts import PROFILE_PLACEHOLDER, comment_keyword
 
     keyword = str(items[0]["keyword"] or "").strip()
     topic = "" if "shopee" in keyword.casefold() else f" de {keyword}"
     lines = [f"{len(items)} achadinhos{topic} da Shopee 🛒 (arraste para o lado)",
              f"👉 Para comprar: toque em {PROFILE_PLACEHOLDER}, clique no link da biografia e digite o código no site.",
-             f"💬 Qual dos {len(items)} você escolheria? Conta o número nos comentários!",
+             (f"💬 Comenta {comment_keyword()} que eu te mando os links no direct!" if comment_keyword()
+              else f"💬 Qual dos {len(items)} você escolheria? Conta o número nos comentários!"),
              ""]
     for number, item in enumerate(items, start=1):
         code = (item["code_info"] or {}).get("code")
