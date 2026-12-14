@@ -1,11 +1,6 @@
 {
   "analytics": {
     "daily": {
-      "2026-11-15": {
-        "minutes": 0,
-        "subscribers": 0,
-        "views": 0
-      },
       "2026-11-16": {
         "minutes": 0,
         "subscribers": 0,
@@ -137,19 +132,19 @@
         "views": 436
       }
     },
-    "period": "2026-11-15 a 2026-12-12",
+    "period": "2026-11-16 a 2026-12-13",
     "traffic": [
       {
         "name": "Feed do Shorts",
         "share": 78.8,
         "source": "SHORTS",
-        "views": 3279
+        "views": 3274
       },
       {
         "name": "Busca do YouTube",
         "share": 18.8,
         "source": "YT_SEARCH",
-        "views": 784
+        "views": 783
       },
       {
         "name": "Vídeos sugeridos",
@@ -200,25 +195,25 @@
       "horizontals": 11,
       "planned": 10,
       "shorts": 11,
-      "views_now": 400
+      "views_now": 402
     },
     "2026-12-02": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 780
+      "views_now": 788
     },
     "2026-12-03": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 459
+      "views_now": 460
     },
     "2026-12-04": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 101
+      "views_now": 103
     },
     "2026-12-05": {
       "age_when_measured": 6,
@@ -228,7 +223,7 @@
       "short_views_d3": 326,
       "shorts": 10,
       "views_d3": 338,
-      "views_now": 350,
+      "views_now": 352,
       "views_per_video_d3": 22.5
     },
     "2026-12-06": {
@@ -250,7 +245,7 @@
       "short_views_d3": 497,
       "shorts": 11,
       "views_d3": 510,
-      "views_now": 537,
+      "views_now": 552,
       "views_per_video_d3": 31.9
     },
     "2026-12-08": {
@@ -261,7 +256,7 @@
       "short_views_d3": 348,
       "shorts": 10,
       "views_d3": 356,
-      "views_now": 369,
+      "views_now": 372,
       "views_per_video_d3": 23.7
     },
     "2026-12-09": {
@@ -272,7 +267,7 @@
       "short_views_d3": 372,
       "shorts": 10,
       "views_d3": 373,
-      "views_now": 384,
+      "views_now": 393,
       "views_per_video_d3": 24.9
     },
     "2026-12-10": {
@@ -283,26 +278,37 @@
       "short_views_d3": 410,
       "shorts": 10,
       "views_d3": 411,
-      "views_now": 412,
+      "views_now": 415,
       "views_per_video_d3": 27.4
     },
     "2026-12-11": {
+      "age_when_measured": 3,
       "horizontals": 5,
+      "measured_on": "2026-12-14",
       "planned": 10,
+      "short_views_d3": 363,
       "shorts": 10,
-      "views_now": 372
+      "views_d3": 374,
+      "views_now": 374,
+      "views_per_video_d3": 24.9
     },
     "2026-12-12": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 8,
-      "views_now": 989
+      "views_now": 998
     },
     "2026-12-13": {
-      "horizontals": 2,
+      "horizontals": 3,
       "planned": 6,
-      "shorts": 4,
-      "views_now": 147
+      "shorts": 6,
+      "views_now": 351
+    },
+    "2026-12-14": {
+      "horizontals": 2,
+      "planned": 5,
+      "shorts": 3,
+      "views_now": 177
     }
   },
   "plans": {
@@ -341,14 +347,29 @@
         9,
         10
       ]
+    },
+    "2026-12-16": {
+      "count": 9,
+      "reason": "exploração (0/3 dias desta quantidade)",
+      "slots": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ]
     }
   },
   "summary": {
     "arms": {
       "10": {
-        "days": 4,
-        "mean": 369.5,
-        "views": 1478.0
+        "days": 5,
+        "mean": 370.4,
+        "views": 1852.0
       },
       "5": {
         "days": 0,
@@ -378,7 +399,9 @@
     },
     "best_count": 10,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
-    "plans_written": [],
-    "updated_at": "2026-12-13T21:30:10+00:00"
+    "plans_written": [
+      "2026-12-16"
+    ],
+    "updated_at": "2026-12-14T17:32:11+00:00"
   }
 }
