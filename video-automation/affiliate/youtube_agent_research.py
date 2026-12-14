@@ -62,6 +62,8 @@ CHANNEL_PROFILES: dict[str, dict] = {
         "banned": {"golpe", "falsificado", "replica", "fake", "reclamacao", "reclame", "processo",
                    "roubo", "hackear", "gratis", "cupom"},
         "hooks": ["vale a pena?", "veja antes de comprar", "achadinho da Shopee"],
+        # Ganchos dos 2 primeiros segundos dos Shorts/Reels (shorts.SHORT_HOOKS), medidos pelo título do Short.
+        "short_hooks": ["olha esse achadinho", "você conhecia", "achei na shopee", "para tudo"],
         # Radar viral: buscas de Shorts do nicho (cada busca custa 100 unidades de cota).
         "viral_queries": ["achadinhos shopee", "achadinhos da shopee", "comprinhas shopee",
                           "achados shopee casa", "achadinhos shopee cozinha", "produtos virais shopee"],

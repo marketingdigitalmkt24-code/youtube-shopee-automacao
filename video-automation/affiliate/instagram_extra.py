@@ -170,8 +170,12 @@ def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
     if kind == "story":
         return [make_instagram_card(photos[0], info["display_name"], folder / "story.jpg", info["keyword"], code,
                                     STORY)]
-    if kind == "carousel":  # um produto por slide, cada um com a foto oficial e o código
-        return [make_instagram_card(item["photos"][0], item["display_name"], folder / f"carousel-{i:02d}.jpg",
+    if kind == "carousel":  # capa "N achadinhos" + um produto por slide, cada um com a foto oficial e o código
+        from instagram_cards import make_carousel_cover
+
+        cover = make_carousel_cover([item["photos"][0] for item in info["items"]], info["keyword"],
+                                    len(info["items"]), folder / "carousel-00.jpg")
+        return [cover] + [make_instagram_card(item["photos"][0], item["display_name"], folder / f"carousel-{i:02d}.jpg",
                                     item["keyword"], (item["code_info"] or {}).get("code"), SQUARE)
                 for i, item in enumerate(info["items"], start=1)]
     if kind == "reels":
@@ -195,6 +199,7 @@ def carousel_caption(items: list[dict]) -> str:
     topic = "" if "shopee" in keyword.casefold() else f" de {keyword}"
     lines = [f"{len(items)} achadinhos{topic} da Shopee 🛒 (arraste para o lado)",
              f"👉 Para comprar: toque em {PROFILE_PLACEHOLDER}, clique no link da biografia e digite o código no site.",
+             f"💬 Qual dos {len(items)} você escolheria? Conta o número nos comentários!",
              ""]
     for number, item in enumerate(items, start=1):
         code = (item["code_info"] or {}).get("code")

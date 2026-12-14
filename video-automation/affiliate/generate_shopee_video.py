@@ -597,11 +597,14 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
     """
     from shorts import (SHORT_CODE_MAX_SECONDS, SHORT_MAX_SECONDS, build_short_description, build_short_narration,
-                        build_short_title, make_short_slides, shot_count, slot_has_horizontal)
+                        build_short_title, choose_short_hook, make_short_slides, shot_count, slot_has_horizontal)
+    import zlib
 
     from product_code import code_line
 
     has_full_video = slot_has_horizontal(slot, date)
+    # Mesmo gancho para o mesmo produto em todas as redes (A/B medido pelo título do Short).
+    hook = choose_short_hook(zlib.crc32(f"{display_name}|{date}".encode("utf-8")) + slot)
     label = platform if platform in ("facebook", "instagram") else "short"
     short_dir = day / f"{stem}-{label}"
     short_dir.mkdir(parents=True, exist_ok=True)
@@ -628,7 +631,7 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     for max_words, rate in rates:
         narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
                                           max_words=max_words, platform=platform,
-                                          code=(code_info or {}).get("code"))
+                                          code=(code_info or {}).get("code"), hook=hook)
         asyncio.run(make_audio(narration, audio, rate=rate))
         duration = audio_seconds()
         if duration <= max_seconds:
@@ -639,12 +642,13 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     build_srt(narration, duration, subtitles)
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
                                has_full_video=has_full_video, shots=shot_count(duration), platform=platform,
-                               code_info=code_info)
+                               code_info=code_info, hook=hook)
     render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
     return {
         "video": str(video), "subtitles": str(subtitles),
-        "title": build_short_title(main_title, display_name),
+        "title": build_short_title(main_title, display_name, hook),
+        "hook": hook,
         "description_template": build_short_description(affiliate_url, display_name, keyword, hashtags,
                                                         has_full_video=has_full_video,
                                                         code_line=code_line(code_info)),

@@ -88,9 +88,28 @@ def _native_frame(photo_path: Path, framing: int) -> Image.Image:
     return background
 
 
+# Gancho dos 2 primeiros segundos (o que mais decide a retenção no Shorts/Reels/Facebook):
+# chave -> (fala, texto do 1º corte, título do Short). Sem promessa sobre o produto.
+SHORT_HOOKS = {
+    "olha esse achadinho": ("Olha esse achadinho da Shopee!", "OLHA ESSE ACHADINHO!", "Olha esse achadinho: {name} da Shopee"),
+    "você conhecia": ("Você conhecia?", "VOCÊ CONHECIA ESSE?", "Você conhecia? {name} da Shopee"),
+    "achei na shopee": ("Achei na Shopee!", "ACHEI NA SHOPEE!", "Achei na Shopee: {name}"),
+    "para tudo": ("Para tudo!", "PARA TUDO!", "Para tudo! {name} da Shopee"),
+}
+
+
+def choose_short_hook(seed: int, learnings: dict | None = None) -> str:
+    """A/B dos ganchos: rodízio até ter dados; depois o melhor em 3 de 4 (short_hook_scores do SEO)."""
+    from youtube_agent_research import choose_variant, load_learnings
+
+    learnings = learnings if learnings is not None else load_learnings("shopee")
+    return choose_variant("shopee", list(SHORT_HOOKS), seed,
+                          {"hook_scores": (learnings or {}).get("short_hook_scores") or {}})
+
+
 def make_short_slides(product_name: str, keyword: str, photos: list[Path], output_dir: Path,
                       benefit: str, has_full_video: bool = True, shots: int = 8,
-                      platform: str = "youtube", code_info: dict | None = None) -> list[Path]:
+                      platform: str = "youtube", code_info: dict | None = None, hook: str = "") -> list[Path]:
     """Cortes rápidos em tela cheia: abre com o nome do produto e fecha com o CTA do link.
 
     Com código do produto (site achadinhosnainternet.online), os 2 últimos cortes mostram
@@ -118,8 +137,10 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             width = draw.textbbox((0, 0), word, font=sticker)[2]
             draw.text((120 - width / 2, 180 + line_index * 30), word, font=sticker, fill=INK)
 
-        if index == 0 or last:
-            if index == 0:
+        if index == 0 or last or (hook in SHORT_HOOKS and index == 1):
+            if index == 0 and hook in SHORT_HOOKS:
+                headline = SHORT_HOOKS[hook][1]  # gancho na tela; o nome entra no 2º corte
+            elif index <= 1:
                 headline = product_name.upper()
             elif platform == "instagram":
                 headline = f"CÓDIGO {code_info['code']}" if code_info else "LINK NA BIO"
@@ -189,7 +210,8 @@ def short_product_name(display_name: str, max_words: int = 0) -> str:
 
 
 def build_short_narration(display_name: str, keyword: str, benefit: str = "", has_full_video: bool = True,
-                          max_words: int = 0, platform: str = "youtube", code: int | str | None = None) -> str:
+                          max_words: int = 0, platform: str = "youtube", code: int | str | None = None,
+                          hook: str = "") -> str:
     """Roteiro de até ~10 s: o quê (produto + categoria) e onde comprar (canal + link).
 
     A categoria (palavra-chave principal) é sempre falada; o benefício longo fica só na tela
@@ -197,8 +219,11 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     """
     name = short_product_name(display_name, max_words)
     keyword = str(keyword or "").strip()
-    opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
-              else f"Achadinho da Shopee em {keyword}: {name}!")
+    if hook in SHORT_HOOKS:  # gancho primeiro (retenção), depois o produto e a categoria (busca)
+        opener = f"{SHORT_HOOKS[hook][0]} {name}, em {keyword}!" if keyword else f"{SHORT_HOOKS[hook][0]} {name}!"
+    else:
+        opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
+                  else f"Achadinho da Shopee em {keyword}: {name}!")
     if platform == "facebook":
         cta = "Clica no link da descrição pra comprar!"
     elif platform == "instagram":
@@ -217,10 +242,13 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     return f"{opener} {cta}"
 
 
-def build_short_title(main_title: str, display_name: str) -> str:
-    """Título do Short: o do vídeo principal (já otimizado para busca) + #shorts."""
+def build_short_title(main_title: str, display_name: str, hook: str = "") -> str:
+    """Título do Short: com gancho, "gancho + produto da Shopee" (o gancho é medido pelo título);
+    sem gancho, o do vídeo principal (já otimizado para busca). Sempre + #shorts."""
     tag = " #shorts"
     title = str(main_title or display_name).strip()
+    if hook in SHORT_HOOKS:
+        title = SHORT_HOOKS[hook][2].format(name=str(display_name).strip())
     if len(title) + len(tag) > 100:
         # corta pelo gancho/categoria antes de cortar o nome do produto
         title = re.split(r"\s+\|\s+", title)[0]
@@ -240,6 +268,7 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         second,
         *([code_line] if code_line else []),
         f"{display_name} da Shopee — {keyword}.",
+        "💬 Você já conhecia? Conta aqui nos comentários!",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
         + (" ou abra o vídeo completo, onde o link é clicável." if has_full_video else "."),
@@ -275,6 +304,7 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
         f"✨ Achadinho da Shopee: {display_name}",
         f"🛒 Clique para ver na Shopee: {tracking_url}",
         *([code_line] if code_line else []),
+        "💬 Você usaria no dia a dia? Conta nos comentários!",
         "",
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
@@ -320,6 +350,7 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
     if code_info:
         lines.append(f"🔎 No site, digite o código {code_info['code']} ({code_info['site_label']}).")
     lines += [
+        "💬 Você já conhecia? Conta aqui nos comentários!",
         "",
         f"{benefit}".strip(),
         f"Veja fotos de {name} e confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
