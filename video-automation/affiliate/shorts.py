@@ -98,6 +98,17 @@ SHORT_HOOKS = {
 }
 
 
+def comment_keyword() -> str:
+    """Palavra do "Comenta QUERO que eu te mando o link" (vazio = recurso desligado ou sem permissão)."""
+    try:
+        from comment_dm import config
+
+        cfg = config()
+        return cfg["keyword"] if cfg["enabled"] else ""
+    except Exception:  # noqa: BLE001 - nunca derruba a geração
+        return ""
+
+
 def choose_short_hook(seed: int, learnings: dict | None = None) -> str:
     """A/B dos ganchos: rodízio até ter dados; depois o melhor em 3 de 4 (short_hook_scores do SEO)."""
     from youtube_agent_research import choose_variant, load_learnings
@@ -142,6 +153,8 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
                 headline = SHORT_HOOKS[hook][1]  # gancho na tela; o nome entra no 2º corte
             elif index <= 1:
                 headline = product_name.upper()
+            elif platform in ("facebook", "instagram") and comment_keyword():
+                headline = f"COMENTA {comment_keyword()}"
             elif platform == "instagram":
                 headline = f"CÓDIGO {code_info['code']}" if code_info else "LINK NA BIO"
             else:
@@ -169,7 +182,9 @@ def make_short_slides(product_name: str, keyword: str, photos: list[Path], outpu
             draw.text((268, 189), label, font=pill_font, fill=ORANGE)
 
         if last:
-            if platform == "facebook":  # no Facebook o link da descrição é clicável
+            if platform in ("facebook", "instagram") and comment_keyword():
+                cta = "te mando o link no " + ("Messenger" if platform == "facebook" else "direct")
+            elif platform == "facebook":  # no Facebook o link da descrição é clicável
                 cta = "clique no link da descrição"
             elif platform == "instagram":
                 cta = f"digite no site {code_info['site_label']}" if code_info else "achadinhos com link na bio"
@@ -224,7 +239,11 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     else:
         opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
                   else f"Achadinho da Shopee em {keyword}: {name}!")
-    if platform == "facebook":
+    keyword_dm = comment_keyword() if platform in ("facebook", "instagram") else ""
+    if keyword_dm:  # pessoa comenta -> recebe o link no privado (comment_dm.py)
+        where = "no Messenger" if platform == "facebook" else "no direct"
+        cta = f"Comenta {keyword_dm.lower()} que eu te mando o link {where}!"
+    elif platform == "facebook":
         cta = "Clica no link da descrição pra comprar!"
     elif platform == "instagram":
         from product_code import spoken_code
@@ -304,7 +323,8 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
         f"✨ Achadinho da Shopee: {display_name}",
         f"🛒 Clique para ver na Shopee: {tracking_url}",
         *([code_line] if code_line else []),
-        "💬 Você usaria no dia a dia? Conta nos comentários!",
+        (f"💬 Comenta {comment_keyword()} que eu te mando o link no Messenger!" if comment_keyword()
+         else "💬 Você usaria no dia a dia? Conta nos comentários!"),
         "",
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
@@ -345,12 +365,13 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
     category = "" if "shopee" in keyword.casefold() else f" de {keyword}"
     lines = [
         f"{name} da Shopee: achadinho{category} 🛒",
+        *([f"💬 Comenta {comment_keyword()} que eu te mando o link no direct!"] if comment_keyword() else []),
         f"👉 Para comprar: toque em {PROFILE_PLACEHOLDER} e clique no link da biografia.",
     ]
     if code_info:
         lines.append(f"🔎 No site, digite o código {code_info['code']} ({code_info['site_label']}).")
     lines += [
-        "💬 Você já conhecia? Conta aqui nos comentários!",
+        *([] if comment_keyword() else ["💬 Você já conhecia? Conta aqui nos comentários!"]),
         "",
         f"{benefit}".strip(),
         f"Veja fotos de {name} e confira preço, frete, medidas e avaliações no anúncio antes de comprar.",

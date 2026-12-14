@@ -56,6 +56,11 @@ jobs:
       CYCLES: ${{ inputs.cycles || '68' }}
       INTERVAL: ${{ inputs.interval_minutes || '5' }}
       INSTAGRAM_EXTRA_PER_DAY: ${{ vars.INSTAGRAM_EXTRA_PER_DAY || '22' }}
+      # Comenta QUERO -> link no direct/Messenger (comment_dm.py).
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN || secrets.INSTAGRAM_TOKEN || secrets.INSTAGRAM_PAGE_TOKEN }}
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID || secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID || secrets.INSTAGRAM_USER_ID || vars.INSTAGRAM_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -83,6 +88,11 @@ jobs:
             fi
             python video-automation/monitor/publication_monitor.py "${args[@]}" \
               || echo "::warning::Verificação $i falhou; a próxima tentará novamente."
+            # Comenta QUERO -> link no privado: a cada 15 min (desligado em comment_dm_config.json = só sai).
+            if [ "$TEST_MODE" != "true" ] && [ $(( i % 3 )) = 1 ]; then
+              python video-automation/affiliate/comment_dm.py run \
+                || echo "::warning::Respostas de comentários falharam; a próxima rodada tenta de novo."
+            fi
             # Posts extras do Instagram (imagem/carrossel/Reels/Stories): dispara o item que estiver na hora.
             if [ "$TEST_MODE" != "true" ]; then
               due=$(python video-automation/affiliate/instagram_extra.py due 2>/dev/null | sed -n 's/^INSTAGRAM_EXTRA_DUE=//p')

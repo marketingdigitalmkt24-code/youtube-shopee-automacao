@@ -77,3 +77,6 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ "$TEST" = "true" ]; then args+=(--test); fi
           python video-automation/affiliate/instagram_extra.py "${args[@]}"
+      - name: Permissões do "Comenta QUERO" (só no teste)
+        if: ${{ inputs.dry_run }}
+        run: python video-automation/affiliate/comment_dm.py check
