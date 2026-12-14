@@ -37,6 +37,15 @@ thumbnails, SEO), mas com o **estilo e as regras deste canal**. Não mexer nos o
 | SEO contínuo | `seo-review.yml` → `video-automation/seo/learnings-shopee.json` |
 | Vitrine Google (GitHub Pages) | job `site` em `posting-analysis.yml` → `video-automation/site/build_site.py`: página por produto (vídeo incorporado, texto, link `rel=sponsored`, JSON-LD `VideoObject` + breadcrumb), páginas por categoria, `sitemap.xml` com extensão de vídeo, `robots.txt`, IndexNow (Bing). Dados: campo `site` dos marcadores do ledger; páginas antigas sem esse campo pegam link de afiliado/texto/categoria da descrição do vídeo no YouTube (`enrich_from_youtube`). Link de afiliado visível na página. URL: https://marketingdigitalmkt24-code.github.io/youtube-shopee-automacao/ — com domínio próprio em Settings → Pages (achadinhosnainternet.online) o github.io redireciona e `resolve_site_url()`/`live_site_url()` passam a usar o domínio sozinhos (entra na descrição do YouTube só quando está no ar). Search Console: var `GOOGLE_SITE_VERIFICATION` |
 
+### Conteúdo para alcance (Shorts, Reels, Facebook)
+- **Gancho nos 2 primeiros segundos** (`shorts.SHORT_HOOKS`): fala + texto do 1º corte ("VOCÊ CONHECIA ESSE?"), nome do
+  produto no 2º corte. Mesmo gancho do produto em todas as redes; A/B por `choose_short_hook` (rodízio → melhor em 3 de 4
+  quando houver ≥ 3 vídeos por gancho). Medido pelo **título do Short** ("Você conhecia? X da Shopee #shorts") em
+  `short_hook_scores` do `learnings-shopee.json` (`seo_performance_review.py`). Sem promessa sobre o produto.
+- **Pergunta genuína** para comentários nas descrições/legendas ("Você já conhecia? Conta aqui nos comentários!";
+  carrossel: "Qual dos 5 você escolheria?"). Nunca "comenta SIM"/"marque um amigo" (o Facebook rebaixa como isca).
+- Carrossel com **capa** "N ACHADINHOS DE <CATEGORIA> NA SHOPEE" + grade das fotos oficiais + "ARRASTA PARA O LADO".
+
 ### Estilo da thumbnail (exclusivo deste canal)
 Laranja Shopee com raios e pontos, selo amarelo "ACHADINHO SHOPEE!", **foto oficial do produto** como destaque
 (cartão branco inclinado + segunda foto), nome curto do produto em Anton (sem medidas/"opções na descrição"),

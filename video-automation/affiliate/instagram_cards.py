@@ -114,3 +114,54 @@ def make_carousel_photo(photo: Path, output: Path, size: tuple[int, int] = SQUAR
     output.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(output, "JPEG", quality=92, optimize=True)
     return output
+
+
+def make_carousel_cover(photos: list[Path], keyword: str, count: int, output: Path,
+                        size: tuple[int, int] = SQUARE) -> Path:
+    """Capa do carrossel: "N ACHADINHOS DE <CATEGORIA>" + grade com as fotos oficiais + "ARRASTA".
+
+    A capa é o que para o dedo no feed; cada foto é a oficial do produto do slide correspondente.
+    """
+    width, height = size
+    img = _cover_background(size).convert("RGBA")
+    d = ImageDraw.Draw(img)
+    topic = "" if "shopee" in str(keyword).casefold() else f" DE {str(keyword).strip().upper()}"
+    title = f"{count} ACHADINHOS{topic}"
+    tsize = 96
+    while tsize > 52:
+        tf = _font(ANTON, tsize)
+        lines = _wrap(d, title, tf, width - 100)
+        if len(lines) <= 2:
+            break
+        tsize -= 6
+    y = 40
+    for i, line in enumerate(lines[:2]):
+        _centered(d, y, line, tf, width, YELLOW if i else WHITE, stroke=6, stroke_fill=INK)
+        y += int(tsize * 1.25)
+    sub = _font(POPPINS, 36)
+    _centered(d, y, "NA SHOPEE", sub, width, INK)
+    y += 70
+    usable = [Path(p) for p in photos if Path(p).is_file()][:4]
+    if usable:
+        bottom_reserved = 120
+        cell = min((width - 120) // 2, (height - y - bottom_reserved - 40) // 2)
+        cols = 2 if len(usable) > 1 else 1
+        rows = (len(usable) + cols - 1) // cols
+        grid_w = cols * cell + (cols - 1) * 10
+        left = (width - grid_w) // 2 - 30
+        for n, photo in enumerate(usable):
+            card = _photo_card(photo, (cell - 20, cell - 20), 30, border=8)
+            img.alpha_composite(card, (left + (n % cols) * (cell + 10), y + (n // cols) * (cell + 10) - 20))
+        y += rows * (cell + 10)
+    d = ImageDraw.Draw(img)
+    cf = _font(POPPINS, 40)
+    cta = "ARRASTA PARA O LADO"
+    cw = d.textbbox((0, 0), cta, font=cf)[2]
+    box = ((width - cw) / 2 - 50, height - 110, (width + cw) / 2 + 70, height - 30)
+    d.rounded_rectangle(box, radius=40, fill=INK, outline=WHITE, width=4)
+    d.text((box[0] + 34, box[1] + 14), cta, font=cf, fill=YELLOW)
+    ax = box[2] - 52
+    d.polygon([(ax, box[1] + 24), (ax + 28, box[1] + 40), (ax, box[1] + 56)], fill=YELLOW)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(output, "JPEG", quality=92, optimize=True)
+    return output

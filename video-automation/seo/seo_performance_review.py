@@ -134,6 +134,14 @@ def summarize(videos: list[dict], channel: str, now: datetime | None = None) -> 
             result["hook_scores"][hook] = {"videos": len(hits),
                                            "views_per_day": round(statistics.mean(hits), 3)}
 
+    # Ganchos dos Shorts/Reels (2 primeiros segundos): medidos pelo título do Short.
+    result["short_hook_scores"] = {}
+    for hook in profile(channel).get("short_hooks", []):
+        hits = [r["views_per_day"] for r in rows if hook.lower() in r["title"].lower()]
+        if hits:
+            result["short_hook_scores"][hook] = {"videos": len(hits),
+                                                 "views_per_day": round(statistics.mean(hits), 3)}
+
     ordered = sorted(rows, key=lambda r: -r["views_per_day"])
     keep = ("id", "title", "views", "views_per_day", "engagement")
     result["top_videos"] = [{k: r[k] for k in keep} for r in ordered[:10]]
