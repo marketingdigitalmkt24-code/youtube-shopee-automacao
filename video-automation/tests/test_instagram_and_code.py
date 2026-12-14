@@ -67,8 +67,7 @@ class ProductCodeTests(unittest.TestCase):
 class InstagramTextTests(unittest.TestCase):
     def test_youtube_short_says_channel_and_code(self):
         text = shorts.build_short_narration("Mini Ventilador", "casa", code=1007)
-        self.assertIn("Visita o canal e procura o produto pelo código: um, zero, zero, sete", text)
-        self.assertIn("achadinhos na internet ponto online", text)
+        self.assertIn("Visita o link do site que está no canal e busca o código do produto: um, zero, zero, sete", text)
         self.assertIn("vídeo completo", shorts.build_short_narration("Mini Ventilador", "casa"))
 
     def test_narration_says_code_and_site(self):
