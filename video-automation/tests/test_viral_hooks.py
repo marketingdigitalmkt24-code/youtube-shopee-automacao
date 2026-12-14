@@ -18,7 +18,7 @@ class ShortHookTests(unittest.TestCase):
 
     def test_narration_starts_with_hook_and_keeps_cta(self):
         text = shorts.build_short_narration("Mini Ventilador", "casa", code=1007, hook="você conhecia")
-        self.assertTrue(text.startswith("Você conhecia esse? Mini Ventilador, da Shopee!"))
+        self.assertTrue(text.startswith("Você conhecia? Mini Ventilador, em casa!"))
         self.assertIn("um, zero, zero, sete", text)
         self.assertTrue(shorts.build_short_narration("Mini Ventilador", "casa").startswith("Achadinho da Shopee"))
 

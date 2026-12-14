@@ -91,10 +91,10 @@ def _native_frame(photo_path: Path, framing: int) -> Image.Image:
 # Gancho dos 2 primeiros segundos (o que mais decide a retenção no Shorts/Reels/Facebook):
 # chave -> (fala, texto do 1º corte, título do Short). Sem promessa sobre o produto.
 SHORT_HOOKS = {
-    "olha esse achadinho": ("Olha esse achadinho!", "OLHA ESSE ACHADINHO!", "Olha esse achadinho: {name} da Shopee"),
-    "você conhecia": ("Você conhecia esse?", "VOCÊ CONHECIA ESSE?", "Você conhecia? {name} da Shopee"),
-    "achei na shopee": ("Achei isso na Shopee!", "ACHEI NA SHOPEE!", "Achei na Shopee: {name}"),
-    "para tudo": ("Para tudo! Olha isso!", "PARA TUDO!", "Para tudo! {name} da Shopee"),
+    "olha esse achadinho": ("Olha esse achadinho da Shopee!", "OLHA ESSE ACHADINHO!", "Olha esse achadinho: {name} da Shopee"),
+    "você conhecia": ("Você conhecia?", "VOCÊ CONHECIA ESSE?", "Você conhecia? {name} da Shopee"),
+    "achei na shopee": ("Achei na Shopee!", "ACHEI NA SHOPEE!", "Achei na Shopee: {name}"),
+    "para tudo": ("Para tudo!", "PARA TUDO!", "Para tudo! {name} da Shopee"),
 }
 
 
@@ -219,8 +219,8 @@ def build_short_narration(display_name: str, keyword: str, benefit: str = "", ha
     """
     name = short_product_name(display_name, max_words)
     keyword = str(keyword or "").strip()
-    if hook in SHORT_HOOKS:  # gancho primeiro (retenção), depois o produto
-        opener = f"{SHORT_HOOKS[hook][0]} {name}, da Shopee!"
+    if hook in SHORT_HOOKS:  # gancho primeiro (retenção), depois o produto e a categoria (busca)
+        opener = f"{SHORT_HOOKS[hook][0]} {name}, em {keyword}!" if keyword else f"{SHORT_HOOKS[hook][0]} {name}!"
     else:
         opener = (f"{keyword[:1].upper()}{keyword[1:]}: {name}!" if "shopee" in keyword.casefold()
                   else f"Achadinho da Shopee em {keyword}: {name}!")
