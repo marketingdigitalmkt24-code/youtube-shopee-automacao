@@ -47,6 +47,18 @@ class InstagramExtraScheduleTests(unittest.TestCase):
                                             "2026-12-14"), {3})
 
 
+class InstagramCarouselCaptionTests(unittest.TestCase):
+    def test_lists_each_product_with_code_and_bio(self):
+        items = [{"keyword": "cozinha", "display_name": f"Produto {n}", "code_info": {"code": 1000 + n},
+                  "hashtags": "#AchadinhosShopee #Cozinha #Shopee"} for n in range(1, 6)]
+        caption = extra.carousel_caption(items)
+        self.assertTrue(caption.startswith("5 achadinhos de cozinha da Shopee"))
+        self.assertIn("link da biografia", caption)
+        self.assertIn("3. Produto 3 — código 1003", caption)
+        self.assertNotIn("R$", caption)
+        self.assertLessEqual(len(caption.splitlines()[-1].split()), 5)
+
+
 class InstagramCardTests(unittest.TestCase):
     def test_cards_render_in_instagram_sizes(self):
         import tempfile

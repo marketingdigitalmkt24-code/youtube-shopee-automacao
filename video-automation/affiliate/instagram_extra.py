@@ -86,6 +86,11 @@ def ledger_names(date: str) -> set[str]:
 
 # ---------------------------------------------------------------- produto
 def pick_product(date: str, index: int, names: set[str]) -> dict:
+    return pick_products(date, index, names, 1)[0]
+
+
+def pick_products(date: str, index: int, names: set[str], count: int) -> list[dict]:
+    """Produtos novos (não repetem no mês) da mesma categoria; o carrossel usa vários."""
     from fetch_shopee_products import KEYWORDS, fetch_products, rank_products
 
     app_id, secret = os.getenv("SHOPEE_APP_ID", ""), os.getenv("SHOPEE_APP_SECRET", "")
@@ -104,17 +109,23 @@ def pick_product(date: str, index: int, names: set[str]) -> dict:
         except RuntimeError as error:
             print(f"INSTAGRAM_EXTRA_FEED_RETRY: {keyword}: {str(error)[:120]}", flush=True)
             continue
+        chosen = []
         for product in products:
             item_id = str(product.get("item_id") or "").strip()
             if (item_id.isdigit() and item_id not in used
                     and str(product.get("affiliate_url", "")).startswith("https://")
                     and str(product.get("image_url", "")).startswith("https://")):
                 product.setdefault("keyword", keyword)
-                return product
+                chosen.append(product)
+                used.add(item_id)
+                if len(chosen) == count:
+                    return chosen
+        if chosen and count > 1 and len(chosen) >= 3:
+            return chosen
     raise RuntimeError("A API da Shopee não trouxe produto novo para o post extra.")
 
 
-def prepare(product: dict, date: str, index: int, kind: str) -> dict:
+def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = True) -> dict:
     """Baixa as fotos oficiais e monta nome, categoria, código e legenda."""
     import requests
     from PIL import Image
@@ -134,7 +145,7 @@ def prepare(product: dict, date: str, index: int, kind: str) -> dict:
     source.write_bytes(response.content)
     with Image.open(source) as check:
         check.verify()
-    photos = fetch_product_gallery_images(str(product.get("product_url") or ""), item_id, folder, source,
+    photos = [source] if not gallery else fetch_product_gallery_images(str(product.get("product_url") or ""), item_id, folder, source,
                                           max_images=6, primary_image_url=str(product["image_url"]))
     name = clean_product_name(str(product["name"]), str(product.get("shop_name") or ""))
     keyword = infer_product_category(name, str(product.get("keyword") or "ofertas e produtos online"))
@@ -150,7 +161,7 @@ def prepare(product: dict, date: str, index: int, kind: str) -> dict:
 
 def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
     """Arquivos do post: imagens (JPEG) ou o vídeo do Reels."""
-    from instagram_cards import FEED, SQUARE, STORY, make_carousel_photo, make_instagram_card
+    from instagram_cards import FEED, SQUARE, STORY, make_instagram_card
 
     folder, photos = info["folder"], info["photos"]
     code = (info["code_info"] or {}).get("code")
@@ -159,12 +170,10 @@ def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
     if kind == "story":
         return [make_instagram_card(photos[0], info["display_name"], folder / "story.jpg", info["keyword"], code,
                                     STORY)]
-    if kind == "carousel":
-        cover = make_instagram_card(photos[0], info["display_name"], folder / "carousel-00.jpg", info["keyword"],
-                                    code, SQUARE)
-        slides = [make_carousel_photo(photo, folder / f"carousel-{i:02d}.jpg")
-                  for i, photo in enumerate(photos[:6], start=1)]
-        return [cover, *slides]
+    if kind == "carousel":  # um produto por slide, cada um com a foto oficial e o código
+        return [make_instagram_card(item["photos"][0], item["display_name"], folder / f"carousel-{i:02d}.jpg",
+                                    item["keyword"], (item["code_info"] or {}).get("code"), SQUARE)
+                for i, item in enumerate(info["items"], start=1)]
     if kind == "reels":
         from generate_shopee_video import build_short_package
 
@@ -173,6 +182,31 @@ def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
                                       slot=11, platform="instagram", date=date, code_info=info["code_info"])
         return [Path(package["video"])]
     raise ValueError(kind)
+
+
+CAROUSEL_SIZE = 5
+
+
+def carousel_caption(items: list[dict]) -> str:
+    """Legenda do carrossel "N achadinhos": cada produto com o seu código do site."""
+    from shorts import PROFILE_PLACEHOLDER
+
+    keyword = str(items[0]["keyword"] or "").strip()
+    topic = "" if "shopee" in keyword.casefold() else f" de {keyword}"
+    lines = [f"{len(items)} achadinhos{topic} da Shopee 🛒 (arraste para o lado)",
+             f"👉 Para comprar: toque em {PROFILE_PLACEHOLDER}, clique no link da biografia e digite o código no site.",
+             ""]
+    for number, item in enumerate(items, start=1):
+        code = (item["code_info"] or {}).get("code")
+        lines.append(f"{number}. {item['display_name']}" + (f" — código {code}" if code else ""))
+    names = [f"{item['display_name']} shopee" for item in items[:3]]
+    lines += ["", "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+              "", "Buscas: " + " · ".join(dict.fromkeys([*names, *([f"{keyword} shopee"] if topic else []),
+                                                         "achadinhos da shopee"])),
+              "", "Salve para ver depois e siga para mais achadinhos todos os dias.",
+              "Contém link de afiliado: podemos receber comissão por compras feitas pelo link, sem custo extra.",
+              "", " ".join(dict.fromkeys([*items[0]["hashtags"].split(), "#achadinhos", "#achadinhosshopee"][:5]))]
+    return "\n".join(lines)[:2200]
 
 
 # ---------------------------------------------------------------- publicação
@@ -268,8 +302,12 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
     if not test and index in done_indexes(names, date):
         print(f"INSTAGRAM_EXTRA_SKIP_DUPLICATE: {date} item {index:02d} já publicado.", flush=True)
         return 0
-    product = pick_product(date, index, names)
-    info = prepare(product, date, index, kind)
+    if kind == "carousel":
+        items = [prepare(product, date, index, kind, gallery=False)
+                 for product in pick_products(date, index, names, CAROUSEL_SIZE)]
+        info = {**items[0], "items": items, "caption": carousel_caption(items)}
+    else:
+        info = prepare(pick_product(date, index, names), date, index, kind)
     media = build_media(info, kind, date, index)
     print(f"INSTAGRAM_EXTRA_READY: {date} #{index:02d} {kind} | {info['display_name']} | "
           f"código={(info['code_info'] or {}).get('code') or 'sem'} | arquivos={len(media)}", flush=True)
@@ -300,6 +338,7 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
         "platform": "instagram", "format": kind, "instagram_media_id": media_id, "permalink": link,
         "date": date, "index": index, "content_id": info["item_id"], "product": info["display_name"],
         "code": (info["code_info"] or {}).get("code"), "test": test,
+        "items": [item["item_id"] for item in info.get("items", [])],
     })
     print(f"INSTAGRAM_EXTRA_PUBLISH_OK: #{index:02d} {kind} {link or media_id}", flush=True)
     return 0
