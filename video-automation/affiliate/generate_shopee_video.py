@@ -596,7 +596,7 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
     """
-    from shorts import (SHORT_MAX_SECONDS, build_short_description, build_short_narration,
+    from shorts import (SHORT_CODE_MAX_SECONDS, SHORT_MAX_SECONDS, build_short_description, build_short_narration,
                         build_short_title, make_short_slides, shot_count, slot_has_horizontal)
 
     from product_code import code_line
@@ -620,10 +620,11 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     # Até SHORT_MAX_SECONDS: acelera a voz e, se ainda passar, encurta o nome falado.
     duration = 0.0
     # No Instagram a fala tem o código: começa na velocidade normal para os dígitos ficarem claros.
-    rates = (((0, "+0%"), (0, "+10%"), (3, "+10%"), (2, "+15%"), (2, "+20%")) if platform == "instagram"
+    spoken = bool((code_info or {}).get("code")) and platform in ("youtube", "instagram")
+    rates = (((0, "+0%"), (0, "+10%"), (3, "+10%"), (2, "+15%"), (2, "+20%")) if spoken
              else ((0, "+15%"), (0, "+25%"), (4, "+25%"), (3, "+30%"), (2, "+35%")))
-    # Shorts do YouTube: até 10 s. Reels (com o código falado) têm folga: até 15 s.
-    max_seconds = 15.0 if platform == "instagram" else SHORT_MAX_SECONDS
+    # Sem código: até 10 s. Com o código falado (Short do YouTube e Reels) há folga: até 15 s.
+    max_seconds = SHORT_CODE_MAX_SECONDS if spoken or platform == "instagram" else SHORT_MAX_SECONDS
     for max_words, rate in rates:
         narration = build_short_narration(display_name, keyword, benefit, has_full_video=has_full_video,
                                           max_words=max_words, platform=platform,
