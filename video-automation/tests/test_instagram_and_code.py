@@ -65,10 +65,16 @@ class ProductCodeTests(unittest.TestCase):
 
 
 class InstagramTextTests(unittest.TestCase):
+    def test_youtube_short_says_channel_and_code(self):
+        text = shorts.build_short_narration("Mini Ventilador", "casa", code=1007)
+        self.assertIn("Visita o canal e procura o produto pelo código: um, zero, zero, sete", text)
+        self.assertIn("achadinhos na internet ponto online", text)
+        self.assertIn("vídeo completo", shorts.build_short_narration("Mini Ventilador", "casa"))
+
     def test_narration_says_code_and_site(self):
         text = shorts.build_short_narration("Mini Ventilador", "casa", platform="instagram", code=4821)
         self.assertIn("quatro, oito, dois, um", text)
-        self.assertIn("achadinhos na internet", text)
+        self.assertIn("Visita o site pelo link na bio e digita o código", text)
         self.assertIn("bio", shorts.build_short_narration("Mini Ventilador", "casa", platform="instagram"))
 
     def test_caption_has_code_and_no_clickable_promise(self):
