@@ -46,6 +46,7 @@ SAFE_RIGHT = SW - 150
 
 SHOT_SECONDS = 1.25  # um corte a cada ~1,25 s (Short de até 10 s = 6 a 8 cortes)
 SHORT_MAX_SECONDS = 10.0  # Short curto: produto + onde comprar, sem perder o contexto
+SHORT_CODE_MAX_SECONDS = 15.0  # com o código do produto falado dígito a dígito (voz normal)
 
 
 def shot_count(duration: float) -> int:

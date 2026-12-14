@@ -134,9 +134,10 @@ def validate_short(metadata: dict) -> tuple[dict, float]:
         raise RuntimeError("Trilha de narração AAC ausente no Short.")
     if float(image.get("duration") or duration) < duration * 0.9:
         raise RuntimeError("Trilha de vídeo do Short mais curta que a narração.")
-    from shorts import SHORT_MAX_SECONDS
-    if duration < 4 or duration > SHORT_MAX_SECONDS + 0.5:
-        raise RuntimeError(f"Duração do Short fora do intervalo (4-{SHORT_MAX_SECONDS:.0f} s): {duration:.1f}s.")
+    from shorts import SHORT_CODE_MAX_SECONDS
+    # Até 10 s sem código; com o código do produto falado, até 15 s.
+    if duration < 4 or duration > SHORT_CODE_MAX_SECONDS + 0.5:
+        raise RuntimeError(f"Duração do Short fora do intervalo (4-{SHORT_CODE_MAX_SECONDS:.0f} s): {duration:.1f}s.")
     assert_media_quality(video, duration)
     title = str(short.get("title") or "")
     description = str(short.get("description_template") or "")
