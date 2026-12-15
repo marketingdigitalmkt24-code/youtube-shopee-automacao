@@ -1,11 +1,6 @@
 {
   "analytics": {
     "daily": {
-      "2026-11-16": {
-        "minutes": 0,
-        "subscribers": 0,
-        "views": 0
-      },
       "2026-11-17": {
         "minutes": 0,
         "subscribers": 0,
@@ -127,65 +122,64 @@
         "views": 425
       },
       "2026-12-11": {
-        "minutes": 26,
+        "minutes": 25,
         "subscribers": 1,
-        "views": 436
+        "views": 424
       },
       "2026-12-12": {
         "minutes": 96,
         "subscribers": 0,
         "views": 1115
+      },
+      "2026-12-13": {
+        "minutes": 24,
+        "subscribers": 0,
+        "views": 418
       }
     },
-    "period": "2026-11-16 a 2026-12-13",
+    "period": "2026-11-17 a 2026-12-14",
     "traffic": [
       {
         "name": "Feed do Shorts",
-        "share": 81.2,
+        "share": 80.6,
         "source": "SHORTS",
-        "views": 4277
+        "views": 4576
       },
       {
         "name": "Busca do YouTube",
-        "share": 16.8,
+        "share": 17.1,
         "source": "YT_SEARCH",
-        "views": 885
+        "views": 969
       },
       {
         "name": "Vídeos sugeridos",
-        "share": 0.9,
+        "share": 1.0,
         "source": "RELATED_VIDEO",
-        "views": 45
+        "views": 57
       },
       {
         "name": "Inscritos",
         "share": 0.8,
         "source": "SUBSCRIBER",
-        "views": 42
+        "views": 45
       },
       {
         "name": "Sites externos (Google, Facebook, vitrine)",
-        "share": 0.2,
+        "share": 0.3,
         "source": "EXT_URL",
-        "views": 11
+        "views": 16
+      },
+      {
+        "name": "Página do canal",
+        "share": 0.1,
+        "source": "YT_CHANNEL",
+        "views": 6
       },
       {
         "name": "Outras páginas do YouTube",
         "share": 0.1,
         "source": "YT_OTHER_PAGE",
         "views": 6
-      },
-      {
-        "name": "Página do canal",
-        "share": 0.0,
-        "source": "YT_CHANNEL",
-        "views": 2
-      },
-      {
-        "name": "Notificações",
-        "share": 0.0,
-        "source": "NOTIFICATION",
-        "views": 1
       },
       {
         "name": "Direto / desconhecido",
@@ -200,7 +194,7 @@
       "horizontals": 11,
       "planned": 10,
       "shorts": 11,
-      "views_now": 409
+      "views_now": 410
     },
     "2026-12-02": {
       "horizontals": 5,
@@ -212,13 +206,13 @@
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 462
+      "views_now": 465
     },
     "2026-12-04": {
       "horizontals": 5,
       "planned": 10,
       "shorts": 10,
-      "views_now": 103
+      "views_now": 104
     },
     "2026-12-05": {
       "age_when_measured": 6,
@@ -250,7 +244,7 @@
       "short_views_d3": 497,
       "shorts": 11,
       "views_d3": 510,
-      "views_now": 559,
+      "views_now": 572,
       "views_per_video_d3": 31.9
     },
     "2026-12-08": {
@@ -261,7 +255,7 @@
       "short_views_d3": 348,
       "shorts": 10,
       "views_d3": 356,
-      "views_now": 374,
+      "views_now": 376,
       "views_per_video_d3": 23.7
     },
     "2026-12-09": {
@@ -272,7 +266,7 @@
       "short_views_d3": 372,
       "shorts": 10,
       "views_d3": 373,
-      "views_now": 397,
+      "views_now": 403,
       "views_per_video_d3": 24.9
     },
     "2026-12-10": {
@@ -283,7 +277,7 @@
       "short_views_d3": 410,
       "shorts": 10,
       "views_d3": 411,
-      "views_now": 417,
+      "views_now": 420,
       "views_per_video_d3": 27.4
     },
     "2026-12-11": {
@@ -298,22 +292,33 @@
       "views_per_video_d3": 24.9
     },
     "2026-12-12": {
+      "age_when_measured": 3,
       "horizontals": 5,
+      "measured_on": "2026-12-15",
       "planned": 10,
+      "short_views_d3": 1002,
       "shorts": 8,
-      "views_now": 1000
+      "views_d3": 1004,
+      "views_now": 1004,
+      "views_per_video_d3": 77.2
     },
     "2026-12-13": {
       "horizontals": 3,
       "planned": 6,
       "shorts": 6,
-      "views_now": 374
+      "views_now": 410
     },
     "2026-12-14": {
       "horizontals": 3,
       "planned": 5,
       "shorts": 5,
-      "views_now": 188
+      "views_now": 189
+    },
+    "2026-12-15": {
+      "horizontals": 3,
+      "planned": 7,
+      "shorts": 5,
+      "views_now": 160
     }
   },
   "plans": {
@@ -367,6 +372,18 @@
         9,
         10
       ]
+    },
+    "2026-12-17": {
+      "count": 6,
+      "reason": "exploração (1/3 dias desta quantidade)",
+      "slots": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        10
+      ]
     }
   },
   "summary": {
@@ -392,9 +409,9 @@
         "views": 0.0
       },
       "8": {
-        "days": 1,
-        "mean": 138.0,
-        "views": 138.0
+        "days": 2,
+        "mean": 571.0,
+        "views": 1142.0
       },
       "9": {
         "days": 0,
@@ -402,9 +419,11 @@
         "views": 0.0
       }
     },
-    "best_count": 10,
+    "best_count": 8,
     "method": "visualizações de todos os vídeos do dia medidas com 3 dias; exploração ≥ 3 dias por quantidade, depois 80% melhor quantidade / 20% teste; nunca repete a do dia anterior",
-    "plans_written": [],
-    "updated_at": "2026-12-15T01:36:17+00:00"
+    "plans_written": [
+      "2026-12-17"
+    ],
+    "updated_at": "2026-12-15T21:37:15+00:00"
   }
 }
