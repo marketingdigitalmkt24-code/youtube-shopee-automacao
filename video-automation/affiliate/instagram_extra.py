@@ -302,7 +302,8 @@ def publish_images(token: str, account_id: str, kind: str, urls: list[str], capt
 
 
 def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
-    from upload_instagram import credentials, fill_profile, permalink, publishing_quota, publish_media, resolve_account
+    from upload_instagram import (credentials, fill_profile, permalink, publish_media, publishing_quota,
+                                  resolve_account, trial_reels_enabled)
 
     names = ledger_names(date)
     if not test and index in done_indexes(names, date):
@@ -329,8 +330,11 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
             print(f"INSTAGRAM_EXTRA_CAPTION| {line}", flush=True)
         print("INSTAGRAM_EXTRA_DRY_RUN_OK: arte/vídeo e conta validados; nada publicado.", flush=True)
         return 0
+    # Reels extras = "Reels de teste" (só não seguidores primeiro); os Reels dos horários do YouTube
+    # seguem normais -> no dia eles se intercalam (normal 08:00, teste ~11:00, normal 14:00, teste ~15:40...).
+    trial = kind == "reels" and trial_reels_enabled()
     if kind == "reels":
-        media_id = publish_media(token, account_id, media[0], caption, "REELS")
+        media_id = publish_media(token, account_id, media[0], caption, "REELS", trial=trial)
     else:
         urls, hosted = host_images(media)
         try:
@@ -343,6 +347,7 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
     upload_release_marker(CHANNEL, date, marker_name(date, index, kind, info["item_id"], test), {
         "platform": "instagram", "format": kind, "instagram_media_id": media_id, "permalink": link,
         "date": date, "index": index, "content_id": info["item_id"], "product": info["display_name"],
+        "trial_reel_requested": trial,
         "code": (info["code_info"] or {}).get("code"), "test": test,
         "items": [item["item_id"] for item in info.get("items", [])],
     })
