@@ -1,0 +1,59 @@
+name: Conferir duplicidade no Instagram (somente leitura)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/conferir-instagram.yml"]
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Comparar legendas e publicações recentes sem expor dados da conta
+        env:
+          PAGE: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FB: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+          IG: ${{ secrets.INSTAGRAM_ACCESS_TOKEN || secrets.INSTAGRAM_TOKEN || secrets.INSTAGRAM_PAGE_TOKEN }}
+          ACCOUNT: ${{ secrets.INSTAGRAM_ACCOUNT_ID || secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID || secrets.INSTAGRAM_USER_ID || vars.INSTAGRAM_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, re, collections, datetime, urllib.request, urllib.error, urllib.parse
+          from zoneinfo import ZoneInfo
+          zone = ZoneInfo("America/Sao_Paulo")
+          today = datetime.datetime.now(zone).date()
+          token = (os.getenv("IG") or os.getenv("FB") or "").strip()
+          host = "graph.instagram.com" if token.startswith("IG") else "graph.facebook.com"
+          def read(path, **params):
+              url = "https://" + host + "/v23.0/" + path + "?" + urllib.parse.urlencode(params)
+              req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as err:
+                  detail = json.loads(err.read()).get("error", {})
+                  raise SystemExit("META_READ_ERROR code=%s subcode=%s" % (detail.get("code"),detail.get("error_subcode")))
+          account = os.getenv("ACCOUNT","").strip()
+          if not account:
+              if token.startswith("IG"):
+                  account = read("me",fields="user_id")["user_id"]
+              else:
+                  account = read(os.environ["PAGE"],fields="instagram_business_account{id}")["instagram_business_account"]["id"]
+          if not str(account).isdigit(): raise SystemExit("Conta indisponível")
+          rows = read(str(account)+"/media",fields="id,media_type,timestamp,caption",limit=100)["data"]
+          seen, counts, matches, titles = set(), collections.Counter(), collections.Counter(), collections.Counter()
+          for row in sorted(rows,key=lambda x:x["timestamp"]):
+              day = datetime.datetime.fromisoformat(row["timestamp"]).astimezone(zone).date()
+              if (today-day).days not in range(7) or row["id"] in seen: continue
+              seen.add(row["id"])
+              raw = re.sub(r"(?<!\S)#\w+", "", row.get("caption") or "").strip().casefold()
+              norm = " ".join(raw.split())
+              if day==today:
+                  counts[row["media_type"]]+=1
+                  if norm:
+                      matches[norm]+=1
+                      titles[raw.splitlines()[0]]+=1
+                  else: counts["empty"]+=1
+          print("IG_AUDIT",today,"rows",len(rows),"today",dict(counts),"repeat_caption",sum(n-1 for n in matches.values()),"repeat_title",sum(n-1 for n in titles.values()))
+          PY
