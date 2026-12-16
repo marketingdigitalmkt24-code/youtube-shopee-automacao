@@ -192,13 +192,33 @@ def list_release_assets(session, repository: str, release: dict) -> list[dict]:
     return assets
 
 
+def carousel_ids(session, assets: list[dict]) -> set[str]:
+    """Todos os produtos dos carrosséis do mês, inclusive os slides secundários."""
+    ids = set()
+    for asset in assets:
+        if not re.fullmatch(r"instagram-extra-\d{4}-\d{2}-\d{2}-\d+-carousel-item-\d+\.json", asset.get("name", "")):
+            continue
+        label = asset.get("label") or ""
+        if re.fullmatch(r"items:\d+(?:,\d+)*", label):
+            ids.update(label[6:].split(","))
+        elif asset.get("url"):
+            # Carrosséis antigos guardavam a lista apenas dentro do JSON.
+            response = session.get(asset["url"], headers={"Accept": "application/octet-stream"}, timeout=30)
+            response.raise_for_status()
+            ids.update(str(x) for x in response.json().get("items", []) if str(x).isdigit())
+    return ids
+
+
 def used_content_ids(channel: str, date: str, prefix: str) -> set[str]:
     repository, session, release = find_monthly_release(channel, date, create=False)
     if release is None:
         return set()
     result = set()
     kinds = "(?:product|item)" if channel == "shopee" and prefix == "product" else re.escape(prefix)
-    for asset in list_release_assets(session, repository, release):
+    assets = list_release_assets(session, repository, release)
+    if channel == "shopee" and prefix == "product":
+        result.update(carousel_ids(session, assets))
+    for asset in assets:
         match = re.search(rf"-{kinds}-([A-Za-z0-9_-]+)\.json$", asset.get("name", ""))
         if match:
             result.add(match.group(1))
@@ -212,6 +232,10 @@ def upload_release_marker(channel: str, date: str, marker_name: str, payload: di
         print(f"YOUTUBE_SKIP_DUPLICATE: {marker_name}", flush=True)
         return False
     upload_url = release["upload_url"].split("{", 1)[0] + "?name=" + quote(marker_name, safe="")
+    if marker_name.startswith("instagram-extra-") and "-carousel-item-" in marker_name:
+        items = [str(x) for x in payload.get("items", []) if str(x).isdigit()]
+        if items:
+            upload_url += "&label=" + quote("items:" + ",".join(items), safe="")
     response = session.post(
         upload_url, headers={"Content-Type": "application/json"},
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), timeout=60,

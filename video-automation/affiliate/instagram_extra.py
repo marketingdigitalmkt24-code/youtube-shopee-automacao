@@ -75,13 +75,18 @@ def due_item(now: datetime, done: set[int], count: int | None = None) -> tuple[i
     return candidates[-1] if candidates else None
 
 
-def ledger_names(date: str) -> set[str]:
+def ledger_names(date: str, include_items: bool = False) -> set[str]:
     from video_common import find_monthly_release, list_release_assets
 
     repository, session, release = find_monthly_release(CHANNEL, date, create=False)
     if release is None:
         return set()
-    return {str(item.get("name") or "") for item in list_release_assets(session, repository, release)}
+    assets = list_release_assets(session, repository, release)
+    names = {str(item.get("name") or "") for item in assets}
+    if include_items:
+        from video_common import carousel_ids
+        names.update(f"slide-item-{item}.json" for item in carousel_ids(session, assets))
+    return names
 
 
 # ---------------------------------------------------------------- produto
@@ -305,7 +310,7 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
     from upload_instagram import (credentials, fill_profile, permalink, publish_media, publishing_quota,
                                   resolve_account, trial_reels_enabled)
 
-    names = ledger_names(date)
+    names = ledger_names(date, include_items=True)
     if not test and index in done_indexes(names, date):
         print(f"INSTAGRAM_EXTRA_SKIP_DUPLICATE: {date} item {index:02d} já publicado.", flush=True)
         return 0
