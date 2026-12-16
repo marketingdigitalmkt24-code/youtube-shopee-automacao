@@ -287,7 +287,7 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         second,
         *([code_line] if code_line else []),
         f"{display_name} da Shopee — {keyword}. Confira as opções e o frete para o seu CEP.",
-        "💬 O que pesa mais na sua escolha, o preço ou as avaliações?",
+        "💬 Preço ou avaliações? Conte nos comentários o que pesa mais na sua escolha.",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
         + (" ou abra o vídeo completo, onde o link é clicável." if has_full_video else "."),
@@ -371,7 +371,7 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
     if code_info:
         lines.append(f"🔎 No site, digite o código {code_info['code']} ({code_info['site_label']}).")
     lines += [
-        *([] if comment_keyword() else ["💬 O que pesa mais na sua escolha, o preço ou as avaliações?"]),
+        *([] if comment_keyword() else ["💬 Preço ou avaliações? Conte nos comentários o que pesa mais na sua escolha."]),
         "",
         f"{benefit}".strip(),
         f"Confira o preço de {name} com frete para o seu CEP e veja as fotos nas avaliações antes de decidir.",
