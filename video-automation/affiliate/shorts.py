@@ -324,7 +324,7 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
         f"🛒 Confira preço e frete na Shopee: {tracking_url}",
         *([code_line] if code_line else []),
         (f"💬 Comenta {comment_keyword()} que eu te mando o link no Messenger!" if comment_keyword()
-         else "💬 Que detalhe você gostaria de ver de perto?"),
+         else "💬 Que detalhe você gostaria de ver de perto? Conte nos comentários!"),
         "",
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
