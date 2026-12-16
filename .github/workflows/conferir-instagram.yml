@@ -43,6 +43,7 @@ jobs:
           if not str(account).isdigit(): raise SystemExit("Conta indisponível")
           rows = read(str(account)+"/media",fields="id,media_type,timestamp,caption",limit=100)["data"]
           seen, counts, matches, titles = set(), collections.Counter(), collections.Counter(), collections.Counter()
+          codes, names, first, groups = collections.Counter(), collections.Counter(), collections.defaultdict(list), collections.Counter()
           for row in sorted(rows,key=lambda x:x["timestamp"]):
               day = datetime.datetime.fromisoformat(row["timestamp"]).astimezone(zone).date()
               if (today-day).days not in range(7) or row["id"] in seen: continue
@@ -53,7 +54,17 @@ jobs:
                   counts[row["media_type"]]+=1
                   if norm:
                       matches[norm]+=1
-                      titles[raw.splitlines()[0]]+=1
+                      label = raw.splitlines()[0]
+                      titles[label]+=1
+                      first[label].append(row["media_type"])
+                      products = set(re.findall(r"código\s*[:\-]?\s*(\d{3,})",raw))
+                      codes.update(products)
+                      if products: groups[row["media_type"]]+=1
+                      for name in re.findall(r"^\d+\.\s*(.+?)\s+— código",raw,re.M):
+                          names[name]+=1
+                      if " da shopee:" in label:
+                          names[label.split(" da shopee:")[0]]+=1
                   else: counts["empty"]+=1
           print("IG_AUDIT",today,"rows",len(rows),"today",dict(counts),"repeat_caption",sum(n-1 for n in matches.values()),"repeat_title",sum(n-1 for n in titles.values()))
+          print("IG_AUDIT_CODES",len(codes),"repeat",sum(v-1 for v in codes.values()),"coverage",dict(groups),"repeat_names",sum(v-1 for v in names.values()),"same_title_formats",[v for v in first.values() if len(v)>1])
           PY
