@@ -286,8 +286,8 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         f"🛒 Link para comprar (Shopee): {affiliate_url}",
         second,
         *([code_line] if code_line else []),
-        f"{display_name} da Shopee — {keyword}.",
-        "💬 Você já conhecia? Conta aqui nos comentários!",
+        f"{display_name} da Shopee — {keyword}. Confira as opções e o frete para o seu CEP.",
+        "💬 O que pesa mais na sua escolha, o preço ou as avaliações?",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
         + (" ou abra o vídeo completo, onde o link é clicável." if has_full_video else "."),
@@ -321,10 +321,10 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
     tags = " ".join(dict.fromkeys(hashtags.split()))
     return "\n".join([
         f"✨ Achadinho da Shopee: {display_name}",
-        f"🛒 Clique para ver na Shopee: {tracking_url}",
+        f"🛒 Confira preço e frete na Shopee: {tracking_url}",
         *([code_line] if code_line else []),
         (f"💬 Comenta {comment_keyword()} que eu te mando o link no Messenger!" if comment_keyword()
-         else "💬 Você usaria no dia a dia? Conta nos comentários!"),
+         else "💬 Que detalhe você gostaria de ver de perto?"),
         "",
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
@@ -371,10 +371,10 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
     if code_info:
         lines.append(f"🔎 No site, digite o código {code_info['code']} ({code_info['site_label']}).")
     lines += [
-        *([] if comment_keyword() else ["💬 Você já conhecia? Conta aqui nos comentários!"]),
+        *([] if comment_keyword() else ["💬 O que pesa mais na sua escolha, o preço ou as avaliações?"]),
         "",
         f"{benefit}".strip(),
-        f"Veja fotos de {name} e confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+        f"Confira o preço de {name} com frete para o seu CEP e veja as fotos nas avaliações antes de decidir.",
     ]
     extra = [q for q in (searches or []) if q and q.casefold() != name.casefold()][:4]
     seo_terms = list(dict.fromkeys([f"{name} shopee", *([f"{keyword} shopee"] if category else []),

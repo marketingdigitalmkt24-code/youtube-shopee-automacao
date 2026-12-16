@@ -855,10 +855,10 @@ def main():
     # Link na 1ª linha (visível antes de "mais") e o nome do produto + "Shopee" na 2ª.
     description_parts = [
         f"🛒 COMPRE AQUI (link oficial Shopee): {affiliate_url}",
-        f"{display_name} da Shopee — {keyword}: veja fotos, detalhes e onde comprar com segurança.",
+        f"{display_name} da Shopee — {keyword}: confira preço, frete e avaliações no link acima.",
         *([code_line(code_info)] if code_info else []),
         "",
-        f"Conheça {display_name}, um achadinho da Shopee na categoria {keyword}. {benefit} Veja fotos e confira as características, o preço atualizado e a disponibilidade diretamente na Shopee.",
+        f"{benefit} Antes de escolher, compare as opções disponíveis e veja as fotos de quem já comprou.",
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):

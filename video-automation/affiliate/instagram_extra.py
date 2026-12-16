@@ -341,7 +341,11 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
             media_id = publish_images(token, account_id, kind, urls, caption)
         finally:
             delete_hosted(hosted)
-    link = permalink(token, media_id)
+    try:
+        link = permalink(token, media_id)
+    except Exception:
+        print("Instagram publicou, registrando pelo ID sem permalink.")
+        link = ""
     from video_common import upload_release_marker
 
     upload_release_marker(CHANNEL, date, marker_name(date, index, kind, info["item_id"], test), {
@@ -372,7 +376,12 @@ def main(argv=None) -> int:
     if args.command == "due":
         if per_day() == 0:
             return 0
-        item = due_item(now, done_indexes(ledger_names(date), date))
+        names = ledger_names(date)
+        if any(int(m.group(1)) > now.timestamp() for name in names
+               if (m := re.fullmatch(r"meta-pause-(\d+)\.json", name))):
+            print("META_COOLDOWN: aguardando nova tentativa de extras.")
+            return 0
+        item = due_item(now, done_indexes(names, date))
         if item:
             print(f"INSTAGRAM_EXTRA_DUE={item[0]}")
         return 0
@@ -385,7 +394,14 @@ def main(argv=None) -> int:
             return 0
         index = item[0]
     kind = args.kind or plan.get(index) or PATTERN[(index - 1) % len(PATTERN)]
-    return run(date, index, kind, args.dry_run, args.test)
+    try:
+        return run(date, index, kind, args.dry_run, args.test)
+    except RuntimeError as exc:
+        if not (args.test or args.dry_run) and "application request limit reached" in str(exc).lower():
+            from video_common import upload_release_marker
+            until = int(time.time()) + 1200
+            upload_release_marker(CHANNEL, date, f"meta-pause-{until}.json", {"until": until})
+        raise
 
 
 if __name__ == "__main__":

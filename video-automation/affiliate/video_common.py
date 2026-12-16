@@ -197,8 +197,9 @@ def used_content_ids(channel: str, date: str, prefix: str) -> set[str]:
     if release is None:
         return set()
     result = set()
+    kinds = "(?:product|item)" if channel == "shopee" and prefix == "product" else re.escape(prefix)
     for asset in list_release_assets(session, repository, release):
-        match = re.search(rf"-{re.escape(prefix)}-([A-Za-z0-9_-]+)\.json$", asset.get("name", ""))
+        match = re.search(rf"-{kinds}-([A-Za-z0-9_-]+)\.json$", asset.get("name", ""))
         if match:
             result.add(match.group(1))
     return result
