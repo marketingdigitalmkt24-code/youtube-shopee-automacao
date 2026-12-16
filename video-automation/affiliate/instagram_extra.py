@@ -336,6 +336,14 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
             print(f"INSTAGRAM_EXTRA_CAPTION| {line}", flush=True)
         print("INSTAGRAM_EXTRA_DRY_RUN_OK: arte/vídeo e conta validados; nada publicado.", flush=True)
         return 0
+    if not test and kind != "story":
+        from upload_instagram import recent_match
+        if recent_match(token, account_id, caption):
+            from video_common import upload_release_marker
+            upload_release_marker(CHANNEL, date, marker_prefix(date, index) + "skipped.json",
+                                  {"status": "skipped", "reason": "existing_product"})
+            print("INSTAGRAM_EXTRA_SKIP_DUPLICATE: produto já localizado no feed.")
+            return 0
     # Reels extras = "Reels de teste" (só não seguidores primeiro); os Reels dos horários do YouTube
     # seguem normais -> no dia eles se intercalam (normal 08:00, teste ~11:00, normal 14:00, teste ~15:40...).
     trial = kind == "reels" and trial_reels_enabled()
@@ -345,8 +353,19 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
         urls, hosted = host_images(media)
         try:
             media_id = publish_images(token, account_id, kind, urls, caption)
+        except RuntimeError as exc:
+            if not test and kind != "story" and "Instagram não publicou o" in str(exc):
+                # A Meta pode criar o post e ainda responder com erro de limite.
+                # Reservar o horário antes de devolver o erro ao controle de pausa.
+                from video_common import upload_release_marker
+                upload_release_marker(CHANNEL, date, marker_prefix(date, index) + "uncertain.json",
+                                      {"status": "unconfirmed", "items": [x["item_id"] for x in info.get("items", [info])]})
+            raise
         finally:
-            delete_hosted(hosted)
+            try:
+                delete_hosted(hosted)
+            except Exception:
+                print("Limpeza das imagens temporárias pendente.")
     try:
         link = permalink(token, media_id)
     except Exception:

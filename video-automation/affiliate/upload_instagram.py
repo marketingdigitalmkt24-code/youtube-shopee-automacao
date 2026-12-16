@@ -153,6 +153,26 @@ def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
 
 
 
+def recent_match(token, account_id, caption):
+    """Confere o feed real antes de enviar. Nunca deduz publicação só pelo título."""
+    import re
+    def keys(text):
+        return set(re.findall(r"\bcódigo\s*[:\-]?\s*(\d{3,})\b", text.casefold()))
+    def clean(text):
+        return " ".join(re.sub(r"(?<!\S)#\w+", "", text).casefold().split())
+    target = keys(caption)
+    response = requests.get(f"{graph_host(token)}/{VERSION}/{account_id}/media",
+                            params={"fields": "id,caption", "limit": 100},
+                            headers={"Authorization": "Bearer " + token}, timeout=30)
+    if response.status_code != 200 or "data" not in response.json():
+        raise RuntimeError("Consulta ao feed indisponível. Envio suspenso para evitar repetição.")
+    for row in response.json()["data"]:
+        previous = row.get("caption") or ""
+        if (target & keys(previous)) or (clean(caption) and clean(previous) == clean(caption)):
+            return True
+    return False
+
+
 def caption_experiment(text, day, slot):
     """Alterna pares de horários para incluir testes e Reels normais nos dois grupos."""
     import re
@@ -240,12 +260,18 @@ def main(argv=None) -> int:
     if release_marker_exists("shopee", args.date, marker):
         print(f"INSTAGRAM_SKIP_DUPLICATE: {marker}", flush=True)
         return 0
+    if not args.test and recent_match(token, account_id, package["caption"]):
+        print("INSTAGRAM_SKIP_DUPLICATE: código ou legenda já consta no feed.")
+        return 0
     try:
         media_id = publish_reel(token, account_id, Path(package["video"]), fill_profile(package["caption"], username))
     except (RuntimeError, requests.RequestException) as error:
         print(f"::error::Instagram não publicou {args.date} slot {args.slot}: {str(error)[:300]}", flush=True)
         raise
-    link = permalink(token, media_id)
+    try:
+        link = permalink(token, media_id)
+    except Exception:
+        link = ""
     upload_release_marker("shopee", args.date, marker, {
         "platform": "instagram", "instagram_media_id": media_id, "permalink": link, "account": username,
         "date": args.date, "slot": args.slot, "content_id": content_id,
