@@ -328,7 +328,8 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
         print("INSTAGRAM_EXTRA_SKIPPED: configure INSTAGRAM_ACCESS_TOKEN ou FACEBOOK_PAGE_TOKEN.", flush=True)
         return 0
     account_id, username = resolve_account(token, account)
-    caption = fill_profile(info["caption"], username)
+    from upload_instagram import caption_experiment
+    caption = caption_experiment(fill_profile(info["caption"], username), date, index)
     if dry_run:
         print(f"INSTAGRAM_PUBLISH_PERMISSION: {publishing_quota(token, account_id)}", flush=True)
         for line in caption.splitlines()[:3]:
@@ -356,7 +357,7 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
     upload_release_marker(CHANNEL, date, marker_name(date, index, kind, info["item_id"], test), {
         "platform": "instagram", "format": kind, "instagram_media_id": media_id, "permalink": link,
         "date": date, "index": index, "content_id": info["item_id"], "product": info["display_name"],
-        "trial_reel_requested": trial,
+        "trial_reel_requested": trial, "trial_reel": bool(trial and getattr(publish_media, "last_trial", False)),
         "code": (info["code_info"] or {}).get("code"), "test": test,
         "items": [item["item_id"] for item in info.get("items", [])],
     })

@@ -121,6 +121,7 @@ def publish_media(token: str, account_id: str, video: Path, caption: str = "", k
         return publish_media(token, account_id, video, caption, kind, trial=False)
     if response.status_code >= 400 or not response.json().get("id"):
         raise RuntimeError(f"Instagram recusou o {kind}: {api_error(response)}")
+    publish_media.last_trial = bool(trial)
     if trial:
         print("INSTAGRAM_TRIAL_REEL: enviado como Reels de teste (só não seguidores primeiro).", flush=True)
     container = str(response.json()["id"])
@@ -149,6 +150,18 @@ def publish_media(token: str, account_id: str, video: Path, caption: str = "", k
 
 def publish_reel(token: str, account_id: str, video: Path, caption: str) -> str:
     return publish_media(token, account_id, video, caption, "REELS")
+
+
+
+def caption_experiment(text, day, slot):
+    """Alterna pares de horários para incluir testes e Reels normais nos dois grupos."""
+    import re
+    from datetime import date
+    without = (date.fromisoformat(str(day)).toordinal() + (int(slot) - 1) // 2) % 2 == 0
+    if without:
+        text = re.sub(r"(?<!\S)#[\w]+", "", text).strip()
+    print("IG_CAPTION_GROUP:", "com_hashtags" if re.search(r"(?<!\S)#\w+", text) else "sem_hashtags")
+    return text
 
 
 def fill_profile(caption: str, username: str) -> str:
@@ -208,6 +221,7 @@ def main(argv=None) -> int:
         raise RuntimeError(f"Esperado um produto para {args.date} slot {args.slot}; encontrados {len(found)}.")
     metadata = found[0]
     package = validate_instagram(metadata)
+    package = dict(package, caption=caption_experiment(package["caption"], args.date, args.slot))
     try:
         account_id, username = resolve_account(token, account_id)
     except (RuntimeError, requests.RequestException) as error:
