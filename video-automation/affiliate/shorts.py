@@ -287,6 +287,7 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         second,
         *([code_line] if code_line else []),
         f"{display_name} da Shopee — {keyword}. Confira as opções e o frete para o seu CEP.",
+        "Veja mais achadinhos da internet no canal.",
         "💬 Preço ou avaliações? Conte nos comentários o que pesa mais na sua escolha.",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
@@ -329,7 +330,7 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
         f"{benefit}".strip(),
         "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
         "",
-        f"👉 Link: {tracking_url}",
+        f"👉 Veja {display_name} na Shopee: {tracking_url}",
         "",
         "Este post contém link de afiliado: podemos receber comissão por compras feitas pelo link, "
         "sem custo extra para você.",
@@ -380,7 +381,7 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
     seo_terms = list(dict.fromkeys([f"{name} shopee", *([f"{keyword} shopee"] if category else []),
                                     *extra, "achadinhos da shopee"]))
     lines += ["", "Buscas: " + " · ".join(seo_terms)]
-    lines += ["", "Salve para ver depois e siga para mais achadinhos todos os dias.",
+    lines += ["", "Salve para comparar depois e siga o perfil para ver mais achadinhos da internet.",
               "Contém link de afiliado: podemos receber comissão por compras feitas pelo link, sem custo extra."]
     tags = list(dict.fromkeys([*hashtags.split(), "#achadinhos", "#achadinhosshopee"]))[:5]
     lines += ["", " ".join(tags)]

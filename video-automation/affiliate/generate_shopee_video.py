@@ -862,7 +862,7 @@ def main():
         *( [f"Avaliação informada no anúncio: {rating_value:.1f}/5 estrelas."] if rating_line else [] ),
     ]
     if site_url.startswith("https://"):
-        description_parts.extend(["", "Mais achadinhos:", site_url])
+        description_parts.extend(["", "Mais achadinhos da internet:", site_url])
 
     # SEO (YouTube + Google): perguntas que as pessoas buscam e variações reais do autocomplete.
     # Só respostas que o anúncio comprova (onde comprar / o que conferir); nada de preço ou promessa.
@@ -878,8 +878,8 @@ def main():
         description_parts.extend(["", "Buscas relacionadas: " + " · ".join(related)])
     if not site_url:
         site_url = live_site_url()
-    if site_url.startswith("https://") and "Mais achadinhos:" not in description_parts:
-        description_parts.extend(["", "Mais achadinhos:", site_url])
+    if site_url.startswith("https://") and "Mais achadinhos da internet:" not in description_parts:
+        description_parts.extend(["", "Mais achadinhos da internet:", site_url])
     description_parts.extend([
         "",
         "Antes de comprar, confira as informações, avaliações do vendedor, frete e prazo de entrega no anúncio oficial.",
