@@ -101,7 +101,8 @@ def pick_products(date: str, index: int, names: set[str], count: int) -> list[di
     app_id, secret = os.getenv("SHOPEE_APP_ID", ""), os.getenv("SHOPEE_APP_SECRET", "")
     if not app_id or not secret:
         raise RuntimeError("Configure SHOPEE_APP_ID e SHOPEE_APP_SECRET.")
-    used = set()
+    from video_common import used_content_ids
+    used = used_content_ids("shopee",date,"product")
     for name in names:
         match = re.search(r"-(?:product|item)-([A-Za-z0-9_-]+)\.json$", name)
         if match:
@@ -164,6 +165,8 @@ def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = Tru
     keyword = infer_product_category(name, str(product.get("keyword") or "ofertas e produtos online"))
     display_name = build_display_product_name(name)
     code_info = fetch_product_code(product, (index - 1) % 10 + 1)
+    if kind=="reels" and not code_info:
+        raise RuntimeError("Reel sem código do site. Aguarde nova tentativa.")
     benefit = "Veja as fotos do anúncio e confira medidas, materiais e o que acompanha antes de escolher."
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     caption = build_instagram_caption(display_name, keyword, benefit, hashtags, code_info)

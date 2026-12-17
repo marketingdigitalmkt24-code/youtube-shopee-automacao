@@ -485,7 +485,7 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, output_
 
 def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float,
                        size: tuple[int, int] = (1920, 1080), subtitle_style: str = "",
-                       fade: float = 0.45, zoom_amount: float = 0.07, insert=None):
+                       fade: float = 0.45, zoom_amount: float = 0.07, insert=None, code_info=None):
     """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas.
 
     size=(1080, 1920) gera o Short vertical; subtitle_style substitui o estilo padrão.
@@ -537,6 +537,24 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
                            f"setsar=1,trim=duration={length:.3f},setpts=PTS-STARTPTS+{start:.3f}/TB[demo]")
             filters.append(f"[{last}][demo]overlay=eof_action=pass:repeatlast=0:enable='between(t,{start:.3f},{start+length:.3f})'[usedemo]")
             last="usedemo"
+    if code_info:
+        from PIL import ImageFont
+        code=str(code_info["code"])
+        if not code.isdecimal():
+            raise ValueError("Código do site inválido")
+        vertical=size[1]>size[0]
+        badge=Image.new("RGBA",(580,100),(0,0,0,0))
+        draw=ImageDraw.Draw(badge)
+        draw.rounded_rectangle((2,2,577,97),44,fill="#13203B",outline="#FFAB41",width=5)
+        font=ImageFont.truetype("DejaVuSans-Bold.ttf",54)
+        draw.text((290,50),"CÓDIGO "+code,font=font,anchor="mm",fill="white")
+        path=output.with_suffix(".badge.png")
+        badge.save(path)
+        idx=count+1+int(bool(extra_inputs))
+        extra_inputs.extend(["-i",str(path)])
+        pos="(W-w)/2:122" if vertical else "W-w-44:36"
+        filters.append(f"[{last}][{idx}:v]overlay={pos}:eof_action=repeat:repeatlast=1[withcode]")
+        last="withcode"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
     style = subtitle_style or (
         "FontName=DejaVu Sans,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
@@ -661,7 +679,7 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     from product_motion import make_insert
     insert=make_insert(demo_name or display_name,photos[0],item_id,short_dir,True)
     print(f"PRODUCT_DEMO: {platform} {insert[1]}")
-    render_story_video(slides, audio, subtitles, video, duration, insert=insert, size=(1080, 1920),
+    render_story_video(slides, audio, subtitles, video, duration, insert=insert,code_info=code_info, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
     return {
         "video": str(video), "subtitles": str(subtitles),
@@ -776,9 +794,9 @@ def main():
     def priority(p):
         trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
         return (is_eligible_product(p),trend,p.get("viral_match")=="link",
-                bool(footage(p.get("item_id"))),kind(str(p.get("name","")))!="detail")
+                bool(p.get("recent_candidate")),bool(footage(p.get("item_id"))),kind(str(p.get("name","")))!="detail")
     # Preserve ranking within each group and limit reordering to the first offers.
-    product = max(available[:10],key=priority,default=None)
+    product = max(available,key=priority,default=None)
     if product is None:
         raise RuntimeError("Todos os produtos retornados já foram publicados neste mês; nenhum vídeo repetido foi criado.")
 
@@ -852,6 +870,8 @@ def main():
     from product_code import code_line, fetch_product_code
 
     code_info = fetch_product_code(product, slot)
+    if not code_info and os.getenv("GITHUB_WORKFLOW")!="Shopee YouTube automation validation":
+        raise RuntimeError("Sem código do site. Publicação suspensa para evitar vídeo sem código.")
     trending_topic = str(product.get("trending_topic") or "").strip()
     from shorts import buying_tip
     narration = (
@@ -953,7 +973,7 @@ def main():
     demo_dir=day/f"{stem}-motion"
     demo_dir.mkdir(exist_ok=True)
     insert=make_insert(original_name,image_path,item_id,demo_dir,False)
-    render_story_video(story_slides, audio, subtitles, video, duration,insert=insert)
+    render_story_video(story_slides, audio, subtitles, video, duration,insert=insert,code_info=code_info)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
     short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(

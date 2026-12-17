@@ -211,12 +211,24 @@ def carousel_ids(session, assets: list[dict]) -> set[str]:
 
 def used_content_ids(channel: str, date: str, prefix: str) -> set[str]:
     repository, session, release = find_monthly_release(channel, date, create=False)
-    if release is None:
+    if release is None and channel!="shopee":
         return set()
     result = set()
     kinds = "(?:product|item)" if channel == "shopee" and prefix == "product" else re.escape(prefix)
-    assets = list_release_assets(session, repository, release)
+    assets = list_release_assets(session, repository, release) if release else []
     if channel == "shopee" and prefix == "product":
+        # Include earlier monthly ledgers and rollover releases.
+        page=1
+        while True:
+            resp=session.get(f"{API}/repos/{repository}/releases",params={"per_page":100,"page":page},timeout=30)
+            resp.raise_for_status()
+            rows=resp.json()
+            for prev in rows:
+                if prev["id"]!=(release or {}).get("id") and str(prev.get("tag_name","")).startswith("youtube-affiliate-shopee-"):
+                    assets.extend(list_release_assets(session,repository,prev))
+            if len(rows)<100:
+                break
+            page+=1
         result.update(carousel_ids(session, assets))
     for asset in assets:
         match = re.search(rf"-{kinds}-([A-Za-z0-9_-]+)\.json$", asset.get("name", ""))

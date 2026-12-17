@@ -613,6 +613,15 @@ def main() -> None:
         if not hits:
             raise
         backup=[]
+    if automatic:
+        try:
+            fresh=rank_products(fetch_products(keyword,app_id,app_secret,sort_type=1),mode="newest")
+            fresh_ids={p["item_id"] for p in fresh}
+            for p in hits+fresh:
+                p["recent_candidate"]=p["item_id"] in fresh_ids
+            backup=fresh+[p for p in backup if p["item_id"] not in fresh_ids]
+        except (RuntimeError,requests.RequestException,ValueError):
+            print("RECENT_UNAVAILABLE: usando as demais ofertas inéditas")
     ids={str(p["item_id"]) for p in hits}
     products=hits+[p for p in backup if str(p.get("item_id")) not in ids]
     discovery_mode="shopee_recent" if recent else "shopee_best_selling"
