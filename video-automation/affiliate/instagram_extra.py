@@ -106,6 +106,14 @@ def pick_products(date: str, index: int, names: set[str], count: int) -> list[di
         match = re.search(r"-(?:product|item)-([A-Za-z0-9_-]+)\.json$", name)
         if match:
             used.add(match.group(1))
+    if count==1:
+        from fetch_shopee_products import trends_first
+        hits,_,_=trends_first(app_id,secret,date)
+        for product in hits:
+            item=str(product.get("item_id") or "")
+            if (item.isdigit() and item not in used and str(product.get("affiliate_url","")).startswith("https://")
+                    and str(product.get("image_url","")).startswith("https://")):
+                return [product]
     day_number = datetime.strptime(date, "%Y-%m-%d").timetuple().tm_yday
     for attempt in range(4):
         keyword = KEYWORDS[(day_number * 7 + index + attempt * 5) % len(KEYWORDS)]
@@ -188,7 +196,7 @@ def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
 
         package = build_short_package(folder, f"extra-{index:02d}", info["display_name"], info["keyword"],
                                       info["benefit"], photos, "", info["affiliate_url"], info["hashtags"],
-                                      slot=11, platform="instagram", date=date, code_info=info["code_info"])
+                                      slot=11, platform="instagram", date=date, code_info=info["code_info"],item_id=info["item_id"])
         return [Path(package["video"])]
     raise ValueError(kind)
 

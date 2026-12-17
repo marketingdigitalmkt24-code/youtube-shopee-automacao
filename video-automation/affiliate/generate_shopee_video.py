@@ -485,7 +485,7 @@ def make_story_slides(product_name: str, keyword: str, image_path: Path, output_
 
 def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output: Path, duration: float,
                        size: tuple[int, int] = (1920, 1080), subtitle_style: str = "",
-                       fade: float = 0.45, zoom_amount: float = 0.07):
+                       fade: float = 0.45, zoom_amount: float = 0.07, insert=None):
     """Renderiza as cenas com zoom lento (Ken Burns), transições suaves, narração e legendas.
 
     size=(1080, 1920) gera o Short vertical; subtitle_style substitui o estilo padrão.
@@ -506,7 +506,7 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         filters.append(
             f"[{index}:v]scale={int(size[0] * 1.2)}:{int(size[1] * 1.2)},"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={size[0]}x{size[1]}:fps=30,"
-            f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{index}]"
+            f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{index}]"
         )
     last = "v0"
     transitions = ["fade", "slideleft", "fade", "slideleft"]
@@ -519,9 +519,24 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         label = f"x{index}"
         filters.append(
             f"[{last}][v{index}]xfade=transition={transitions[index % len(transitions)]}:"
-            f"duration={fade:.2f}:offset={offset:.3f}[{label}]"
+            f"duration={fade:.2f}:offset={offset:.3f},fps=30[{label}]"
         )
         last = label
+    extra_inputs = []
+    if insert and duration >= 4:
+        path, mode = insert
+        w,h=size
+        start=min(1.35,duration*.17) if h>w else 2.0
+        length=min(duration-start-max(2.1,2*segment if h>w else 3),
+                   6 if mode=="footage" else 3.0)
+        if length>1:
+            extra_inputs=["-i",str(path)]
+            speed=1 if mode=="footage" else length/3
+            filters.append(f"[{count+1}:v]setpts=(PTS-STARTPTS)*{speed:.5f},fps=30,"
+                           f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x15213B,"
+                           f"setsar=1,trim=duration={length:.3f},setpts=PTS-STARTPTS+{start:.3f}/TB[demo]")
+            filters.append(f"[{last}][demo]overlay=eof_action=pass:repeatlast=0:enable='between(t,{start:.3f},{start+length:.3f})'[usedemo]")
+            last="usedemo"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
     style = subtitle_style or (
         "FontName=DejaVu Sans,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H40080D16,"
@@ -529,7 +544,7 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
     )
     filters.append(f"[{last}]subtitles=filename='{subtitle_path}':force_style='{style}'[vout]")
     subprocess.run([
-        "ffmpeg", "-y", "-v", "error", *inputs, "-i", str(audio),
+        "ffmpeg", "-y", "-v", "error", *inputs, "-i", str(audio), *extra_inputs,
         "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{count}:a",
         "-t", f"{duration:.3f}", "-r", "30",
         "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
@@ -591,7 +606,7 @@ SHORT_SUBTITLE_STYLE = (
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                         photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
                         slot: int = 11, platform: str = "youtube", date: str = "",
-                        code_info: dict | None = None) -> dict:
+                        code_info: dict | None = None, item_id="") -> dict:
     """Gera o Short vertical do mesmo produto (narração própria, até 10 s).
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
@@ -643,7 +658,10 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
     slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
                                has_full_video=has_full_video, shots=shot_count(duration), platform=platform,
                                code_info=code_info, hook=hook)
-    render_story_video(slides, audio, subtitles, video, duration, size=(1080, 1920),
+    from product_motion import make_insert
+    insert=make_insert(display_name,photos[0],item_id,short_dir,True)
+    print(f"PRODUCT_DEMO: {platform} {insert[1]}")
+    render_story_video(slides, audio, subtitles, video, duration, insert=insert, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
     return {
         "video": str(video), "subtitles": str(subtitles),
@@ -698,7 +716,7 @@ def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title,
                                   affiliate_url, hashtags, slot=slot, platform="facebook", date=date,
-                                  code_info=code_info)
+                                  code_info=code_info,item_id=product.get("item_id"))
     link = tracking_url or affiliate_url
     from product_code import code_line
 
@@ -720,7 +738,7 @@ def instagram_configured() -> bool:
 
 def build_instagram_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                             photos: list[Path], title: str, affiliate_url: str, date: str, slot: int,
-                            code_info: dict | None = None, searches: list[str] | None = None) -> dict | None:
+                            code_info: dict | None = None, searches: list[str] | None = None, item_id="") -> dict | None:
     """Reels do Instagram: fala e mostra o código do produto no site (link na legenda não é clicável)."""
     from shorts import build_instagram_caption, slot_posts_instagram
 
@@ -728,7 +746,7 @@ def build_instagram_package(day: Path, stem: str, display_name: str, keyword: st
         return None
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title, affiliate_url,
-                                  hashtags, slot=slot, platform="instagram", date=date, code_info=code_info)
+                                  hashtags, slot=slot, platform="instagram", date=date, code_info=code_info,item_id=item_id)
     package.update({"caption": build_instagram_caption(display_name, keyword, benefit, hashtags, code_info,
                                                               searches)})
     for key in ("description_template", "title"):
@@ -752,7 +770,15 @@ def main():
     if not products:
         raise RuntimeError("A API da Shopee não retornou produtos.")
     used = used_content_ids("shopee", args.date, "product")
-    product = next((item for item in products if str(item.get("item_id", "")).strip() not in used), None)
+    from product_motion import footage, kind
+    from fetch_shopee_products import is_eligible_product
+    available=[p for p in products if str(p.get("item_id","")).strip() not in used]
+    def priority(p):
+        trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
+        return (is_eligible_product(p),trend,p.get("viral_match")=="link",
+                bool(footage(p.get("item_id"))),kind(str(p.get("name","")))!="detail")
+    # Preserve ranking within each group and limit reordering to the first offers.
+    product = max(available[:10],key=priority,default=None)
     if product is None:
         raise RuntimeError("Todos os produtos retornados já foram publicados neste mês; nenhum vídeo repetido foi criado.")
 
@@ -827,11 +853,12 @@ def main():
 
     code_info = fetch_product_code(product, slot)
     trending_topic = str(product.get("trending_topic") or "").strip()
+    from shorts import buying_tip
     narration = (
         "Achadinho da Shopee! "
         f"{build_product_keyword_intro(display_name, keyword)} "
         f"{benefit} "
-        "Observe as fotos do anúncio e confira os materiais, medidas, recursos e o que acompanha o produto. "
+        f"{buying_tip(display_name, keyword)} "
         f"{rating_line}"
         "Para ver o preço atualizado e comprar, use o primeiro link da descrição deste vídeo. "
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
@@ -853,7 +880,6 @@ def main():
             site_url = feed_url.removesuffix("/api/youtube-products")
 
     # Link na 1ª linha (visível antes de "mais") e o nome do produto + "Shopee" na 2ª.
-    from shorts import buying_tip
     description_parts = [
         f"🛒 COMPRE AQUI (link oficial Shopee): {affiliate_url}",
         f"{display_name} da Shopee — {keyword}: confira preço, frete e avaliações no link acima.",
@@ -923,12 +949,16 @@ def main():
     )
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
-    render_story_video(story_slides, audio, subtitles, video, duration)
+    from product_motion import make_insert
+    demo_dir=day/f"{stem}-motion"
+    demo_dir.mkdir(exist_ok=True)
+    insert=make_insert(display_name,image_path,item_id,demo_dir,False)
+    render_story_video(story_slides, audio, subtitles, video, duration,insert=insert)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
     short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(
         day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url, short_hashtags,
-        slot=slot, date=args.date, code_info=code_info,
+        slot=slot, date=args.date, code_info=code_info,item_id=item_id,
     )
     # Facebook e Instagram são extras: um erro neles nunca impede o vídeo do YouTube.
     try:
@@ -940,7 +970,7 @@ def main():
     try:
         instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
                                             affiliate_url, args.date, slot, code_info=code_info,
-                                            searches=related)
+                                            searches=related,item_id=item_id)
     except Exception as error:  # noqa: BLE001
         print(f"::warning::INSTAGRAM_PACKAGE_SKIPPED: {str(error)[:200]}", flush=True)
         instagram = None
@@ -958,6 +988,7 @@ def main():
         "trend_match_terms": product.get("trend_match_terms", []),
         "original_product_name": original_name,
         "display_product_name": display_name,
+        "demo_mode":insert[1],
         "product_gallery_images_used": len(gallery_images),
         "product_visual_variants_used": len(visual_images),
         "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",

@@ -564,6 +564,25 @@ def discovery_mode_for_slot(slot: int) -> str:
     return ("google_trends", "best_selling", "recent")[((slot - 1) % 3)]
 
 
+def trends_first(app_id,secret,date,limit=5):
+    """Only use eligible matches. The cached radar does not download reference videos."""
+    checked_viral,checked_trends=[],[]
+    if os.getenv("SHOPEE_VIRAL_RADAR","1").strip()!="0":
+        try:
+            hits,checked_viral=fetch_viral_products(app_id,secret,date,limit=limit)
+            hits=[p for p in rank_products(hits) if is_eligible_product(p)]
+            if hits:
+                return sorted(hits,key=lambda p:p.get("viral_match")!="link"),checked_viral,checked_trends
+        except Exception as exc:
+            print("RADAR_UNAVAILABLE",type(exc).__name__)
+    try:
+        hits,checked_trends=fetch_trending_products(app_id,secret,limit=limit)
+        return [p for p in rank_products(hits) if is_eligible_product(p)],checked_viral,checked_trends
+    except Exception as exc:
+        print("TRENDS_UNAVAILABLE",type(exc).__name__)
+        return [],checked_viral,checked_trends
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slot", type=int, choices=range(1, 12), required=True)
@@ -579,39 +598,28 @@ def main() -> None:
     if selected_mode not in ("google_trends", "best_selling", "recent"):
         raise ValueError(f"SHOPEE_DISCOVERY_MODE inválido: {selected_mode}")
     checked_trends, checked_viral = [], []
-    if selected_mode == "google_trends":
-        # 1º radar viral (Shorts em alta no nicho), 2º Google Trends, 3º mais vendidos.
-        products = []
-        if os.getenv("SHOPEE_VIRAL_RADAR", "1").strip() != "0":
-            from datetime import datetime
-            from zoneinfo import ZoneInfo
-            date = args.date or datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
-            viral, checked_viral = fetch_viral_products(app_id, app_secret, date)
-            if viral:
-                # Reserva: se todos os virais já saíram neste mês, o horário usa os mais vendidos.
-                backup = fetch_products(keyword, app_id, app_secret, sort_type=2)
-                # Ordem: produto exato do Short viral (link) > nome do produto no título > reserva.
-                linked = [p for p in viral if p.get("viral_match") == "link"]
-                titled = [p for p in viral if p.get("viral_match") != "link"]
-                products = rank_products(linked) + rank_products(titled) + rank_products(backup)
-        discovery_mode = "viral_radar_crosschecked"
-        if not products:
-            products, checked_trends = fetch_trending_products(app_id, app_secret, limit=10)
-            discovery_mode = "google_trends_crosschecked" if products else "google_trends_fallback_best_selling"
-        if not products:
-            print("GOOGLE_TRENDS_NO_MATCH: usando mais vendidos da categoria como fallback.")
-            products = fetch_products(keyword, app_id, app_secret, sort_type=2)
-    elif selected_mode == "best_selling":
-        products = fetch_products(keyword, app_id, app_secret, sort_type=2)
-        discovery_mode = "shopee_best_selling"
-    else:
-        products = fetch_products(keyword, app_id, app_secret, sort_type=1)
-        discovery_mode = "shopee_recent"
-    if discovery_mode == "viral_radar_crosschecked":
-        seen_ids: set[str] = set()
-        products = [p for p in products if not (str(p.get("item_id")) in seen_ids or seen_ids.add(str(p.get("item_id"))))]
-    else:
-        products = rank_products(products, mode="newest" if discovery_mode == "shopee_recent" else "best")
+    automatic = not os.getenv("SHOPEE_DISCOVERY_MODE","").strip()
+    hits=[]
+    if automatic or selected_mode=="google_trends":
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        date=args.date or datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+        hits, checked_viral, checked_trends=trends_first(app_id,app_secret,date,10)
+    recent=selected_mode=="recent"
+    try:
+        backup=rank_products(fetch_products(keyword,app_id,app_secret,sort_type=1 if recent else 2),
+                             mode="newest" if recent else "best")
+    except (RuntimeError, requests.RequestException, ValueError):
+        if not hits:
+            raise
+        backup=[]
+    ids={str(p["item_id"]) for p in hits}
+    products=hits+[p for p in backup if str(p.get("item_id")) not in ids]
+    discovery_mode="shopee_recent" if recent else "shopee_best_selling"
+    if hits:
+        discovery_mode="google_trends_crosschecked" if checked_trends else "viral_radar_crosschecked"
+    elif selected_mode=="google_trends":
+        discovery_mode="google_trends_fallback_best_selling"
     print(f"DISCOVERY_ROTATION: slot={args.slot}; mode={discovery_mode}; keyword={keyword}")
     for product in products[:5]:
         print(
