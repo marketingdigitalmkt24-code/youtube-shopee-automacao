@@ -534,6 +534,9 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         start=min(1.35,duration*.17) if h>w else 2.0
         length=min(duration-start-max(2.1,2*segment if h>w else 3),
                    6 if mode=="footage" else 3.0)
+        if mode=="footage":
+            start=0.0
+            length=min(24,duration-max(2.8,duration*.23))
         if length>1:
             extra_inputs=["-i",str(path)]
             speed=1 if mode=="footage" else length/3
@@ -548,11 +551,16 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
         if not code.isdecimal():
             raise ValueError("Código do site inválido")
         vertical=size[1]>size[0]
-        badge=Image.new("RGBA",(580,100),(0,0,0,0))
+        real_demo=bool(insert and insert[1]=="footage")
+        badge=Image.new("RGBA",(580,152 if real_demo else 100),(0,0,0,0))
         draw=ImageDraw.Draw(badge)
         draw.rounded_rectangle((2,2,577,97),44,fill="#13203B",outline="#FFAB41",width=5)
         font=ImageFont.truetype("DejaVuSans-Bold.ttf",54)
         draw.text((290,50),"CÓDIGO "+code,font=font,anchor="mm",fill="white")
+        if real_demo:
+            draw.rounded_rectangle((10,101,570,151),20,fill="#13203B")
+            draw.text((290,126),"achadinhosnainternet.online",font=ImageFont.truetype("DejaVuSans-Bold.ttf",30),
+                      anchor="mm",fill="#FFCC73")
         path=output.with_suffix(".badge.png")
         badge.save(path)
         idx=count+1+int(bool(extra_inputs))
@@ -799,9 +807,10 @@ def main():
     from product_motion import footage, kind
     from fetch_shopee_products import is_eligible_product
     available=[p for p in products if str(p.get("item_id","")).strip() not in used]
+    from international_demos import approved, prepare
     def priority(p):
         trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
-        return (is_eligible_product(p),trend,p.get("viral_match")=="link",
+        return (is_eligible_product(p),approved(p) or bool(footage(p.get("item_id"))),trend,p.get("viral_match")=="link",
                 bool(p.get("recent_candidate")),bool(footage(p.get("item_id"))),kind(str(p.get("name","")))!="detail")
     # Preserve ranking within each group and limit reordering to the first offers.
     product = max(available,key=priority,default=None)
@@ -876,6 +885,7 @@ def main():
 
     from product_code import code_line, fetch_product_code
 
+    prepare(product)
     code_info = fetch_product_code(product, slot)
     if not code_info and os.getenv("GITHUB_WORKFLOW")!="Shopee YouTube automation validation":
         raise RuntimeError("Sem código do site. Publicação suspensa para evitar vídeo sem código.")

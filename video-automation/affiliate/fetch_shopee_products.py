@@ -624,6 +624,12 @@ def main() -> None:
             print("RECENT_UNAVAILABLE: usando as demais ofertas inéditas")
     ids={str(p["item_id"]) for p in hits}
     products=hits+[p for p in backup if str(p.get("item_id")) not in ids]
+    if automatic:
+        from international_demos import catalog, approved
+        present={str(p["item_id"]) for p in products}
+        for sku in list(catalog())[:10]:
+            if sku not in present:
+                products.extend(p for p in fetch_product_by_item_id(sku,app_id,app_secret) if approved(p))
     discovery_mode="shopee_recent" if recent else "shopee_best_selling"
     if hits:
         discovery_mode="google_trends_crosschecked" if checked_trends else "viral_radar_crosschecked"

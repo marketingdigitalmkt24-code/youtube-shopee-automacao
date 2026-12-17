@@ -11,6 +11,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 def footage(item):
     if not re.fullmatch(r"\d+",str(item)):
         return None
+    from international_demos import READY
+    if str(item) in READY:
+        return READY[str(item)]
     folder=Path(__file__).parent/"approved_demos"
     path=folder/f"{item}.mp4"
     proof=folder/f"{item}.license.txt"

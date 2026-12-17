@@ -150,6 +150,9 @@ def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = Tru
     from shorts import build_instagram_caption
     from youtube_agent_research import hashtags_line
 
+    if kind=="reels":
+        from international_demos import prepare as prepare_demo
+        prepare_demo(product)
     item_id = str(product["item_id"])
     folder = OUT / date / f"instagram-extra-{index:02d}-{kind}-{item_id}"
     folder.mkdir(parents=True, exist_ok=True)
