@@ -1,0 +1,118 @@
+name: Teste extra social 17-12-2026
+on:
+  push:
+    branches: [teste-social-171226-extra]
+    paths: [".github/workflows/teste-extra-social.yml"]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN_SHOPEE: ${{ secrets.YOUTUBE_REFRESH_TOKEN_SHOPEE }}
+      YOUTUBE_CHANNEL_ID_SHOPEE: UC3LvNIrhBVC-BLrbQFjNjfA
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN || secrets.INSTAGRAM_TOKEN || secrets.INSTAGRAM_PAGE_TOKEN }}
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID || secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID || secrets.INSTAGRAM_USER_ID || vars.INSTAGRAM_ACCOUNT_ID }}
+      SEO_AGENT_TOKEN: ${{ secrets.SEO_AGENT_TOKEN || secrets.SHOPEE_FEED_CRON_SECRET }}
+      YOUTUBE_UPLOAD_PRIVACY_STATUS: "public"
+      AFFILIATE_TTS_VOICE: pt-BR-AntonioNeural
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Conferir data
+        run: test "$(TZ=America/Sao_Paulo date +%F)" = 2026-12-17
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Install Python and free video tools
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+      - name: Install Python dependencies
+        run: python -m pip install -r video-automation/affiliate/requirements.txt
+      - name: Validate required feed and YouTube secrets
+        run: |
+          set -euo pipefail
+          for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
+            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
+          done
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
+            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
+          done
+      - name: Validate YouTube OAuth and Shopee channel without publishing
+        run: |
+          python video-automation/affiliate/upload_youtube.py --channel shopee --date ""2026-12-17"" --slot ""11"" --check-channel
+      - name: Fetch real products directly from official Shopee Affiliate API
+        env:
+          RUN_SLOT: "11"
+          RUN_DATE: "2026-12-17"
+          # Horários de Trends: radar viral (Shorts em alta) -> Google Trends -> mais vendidos.
+          SHOPEE_DISCOVERY_MODE: ${{ inputs.discovery || '' }}
+        run: |
+          python video-automation/affiliate/fetch_shopee_products.py \
+            --slot "$RUN_SLOT" --date "$RUN_DATE" --output "$RUNNER_TEMP/shopee-products.json"
+      - name: Generate original product video, voiceover, subtitles and SEO
+        env:
+          RUN_DATE: "2026-12-17"
+          RUN_SLOT: "11"
+        run: |
+          python video-automation/affiliate/generate_shopee_video.py \
+            --products-json "$RUNNER_TEMP/shopee-products.json" \
+            --date "$RUN_DATE" --slot "$RUN_SLOT"
+      - name: Validate vertical Short (same product, link in description)
+        env:
+          RUN_DATE: "2026-12-17"
+          RUN_SLOT: "11"
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short --dry-run
+      - name: Upload Short pointing to the main video
+        env:
+          RUN_DATE: "2026-12-17"
+          RUN_SLOT: "11"
+        run: |
+          python video-automation/affiliate/upload_youtube.py \
+            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short \
+            --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
+      - name: Post vertical video on the Facebook page (tracking link)
+        # Roda depois do YouTube e nunca derruba a publicação do YouTube.
+        # Em dry_run (sem facebook_test) só valida o vídeo e o token (FACEBOOK_TOKEN_CHECK); nada publicado.
+        continue-on-error: true
+        env:
+          RUN_DATE: "2026-12-17"
+          RUN_SLOT: "11"
+          FACEBOOK_TEST: ${{ inputs.facebook_test == true && 'true' || 'false' }}
+          FB_DRY_RUN: ${{ inputs.dry_run == true && inputs.facebook_test != true && 'true' || 'false' }}
+        run: |
+          extra=""
+          if [ "$FACEBOOK_TEST" = "true" ]; then extra="--test"; fi
+          if [ "$FB_DRY_RUN" = "true" ]; then extra="--dry-run"; fi
+          python video-automation/affiliate/upload_facebook.py --date "$RUN_DATE" --slot "$RUN_SLOT" $extra
+      - name: Post Reels on Instagram (product code on screen)
+        # Depois do YouTube/Facebook e nunca os derruba. Em teste (dry_run) só valida vídeo e conta.
+        continue-on-error: true
+        env:
+          RUN_DATE: "2026-12-17"
+          RUN_SLOT: "11"
+          IG_DRY_RUN: ${{ inputs.dry_run == true && inputs.instagram_test != true && 'true' || 'false' }}
+          IG_TEST: ${{ inputs.instagram_test == true && 'true' || 'false' }}
+        run: |
+          for name in INSTAGRAM_ACCESS_TOKEN INSTAGRAM_ACCOUNT_ID FACEBOOK_PAGE_TOKEN SEO_AGENT_TOKEN; do
+            if [ -n "${!name:-}" ]; then echo "SECRET_PRESENT: $name"; else echo "SECRET_MISSING: $name"; fi
+          done
+          extra=""
+          if [ "$IG_DRY_RUN" = "true" ]; then extra="--dry-run"; fi
+          if [ "$IG_TEST" = "true" ]; then extra="--test"; fi
+          python video-automation/affiliate/upload_instagram.py --date "$RUN_DATE" --slot "$RUN_SLOT" $extra

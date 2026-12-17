@@ -278,7 +278,8 @@ def main(argv=None) -> int:
         "product_code": package.get("product_code"), "test": args.test,
     })
     print(f"INSTAGRAM_PUBLISH_OK: {link or media_id}", flush=True)
-    publish_story(token, account_id, package, args, content_id)
+    if args.slot != 11:
+        publish_story(token, account_id, package, args, content_id)
     return 0
 
 

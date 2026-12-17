@@ -30,6 +30,8 @@ def slot_has_horizontal(slot: int, date: str = "") -> bool:
     """Horário com vídeo horizontal. Com data: segue a agenda variável do dia (daily_plan)."""
     import os
 
+    if int(slot)==11:
+        return False
     override = os.getenv("SHOPEE_HORIZONTAL_SLOTS", "").strip()
     if override:
         allowed = {int(part) for part in re.findall(r"\d+", override)}
