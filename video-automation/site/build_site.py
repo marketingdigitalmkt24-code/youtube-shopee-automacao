@@ -205,6 +205,7 @@ def page(title: str, description: str, body: str, canonical: str, extra_head: st
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(description[:155])}">
+<meta name="robots" content="max-image-preview:large,max-video-preview:-1,max-snippet:-1">
 <link rel="canonical" href="{e(canonical)}">{meta}
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description[:155])}">
 <meta property="og:url" content="{e(canonical)}"><meta property="og:type" content="website">
@@ -228,14 +229,14 @@ def product_page(entry: dict, related: list[dict]) -> str:
     title = f"{entry['name']} da Shopee — vídeo, fotos e onde comprar"
     paragraphs = clean_summary(entry["summary"]) or [
         f"Veja no vídeo {entry['name']}, um achadinho da Shopee na categoria {entry['category']}."]
-    description = paragraphs[0]
+    description = f"{entry['name']} da Shopee em vídeo. Veja detalhes, opções e onde consultar o preço e o frete para seu CEP."
     upload = entry["uploaded_at"] if "T" in entry["uploaded_at"] else f"{entry['uploaded_at']}T12:00:00Z"
     schema = {
         "@context": "https://schema.org", "@type": "VideoObject",
         "name": entry["title"] or entry["name"], "description": " ".join(paragraphs)[:900],
         "thumbnailUrl": [f"https://i.ytimg.com/vi/{entry['video_id']}/hqdefault.jpg"],
         "uploadDate": upload, "embedUrl": f"https://www.youtube.com/embed/{entry['video_id']}",
-        "contentUrl": f"https://www.youtube.com/watch?v={entry['video_id']}", "inLanguage": "pt-BR",
+        "url": url, "inLanguage": "pt-BR",
         "keywords": ", ".join(entry["tags"][:10]),
     }
     breadcrumb = {
@@ -247,6 +248,7 @@ def product_page(entry: dict, related: list[dict]) -> str:
         ]}
     head = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>'
                    for item in (schema, breadcrumb))
+    head += f'<meta property="og:image" content="https://i.ytimg.com/vi/{e(entry["video_id"])}/hqdefault.jpg">'
     has_link = entry["affiliate_url"].startswith("https://")
     cta = (f'<a class="cta" rel="sponsored nofollow noopener" target="_blank" href="{e(entry["affiliate_url"])}">'
            f'🛒 Ver {e(entry["name"])} na Shopee</a>' if has_link else "")
@@ -254,7 +256,7 @@ def product_page(entry: dict, related: list[dict]) -> str:
                  f'href="{e(entry["affiliate_url"])}">{e(entry["affiliate_url"])}</a></p>' if has_link else "")
     body = (f'<p><a href="../index.html">Início</a> › <a href="../c/{e(entry["category_slug"])}.html">'
             f'{e(entry["category"])}</a></p><h1>{e(entry["name"])} da Shopee</h1>'
-            f'<div class="video{" short" if entry["is_short"] else ""}"><iframe loading="lazy" '
+            f'<div class="video{" short" if entry["is_short"] else ""}"><iframe loading="eager" '
             f'src="https://www.youtube.com/embed/{e(entry["video_id"])}" title="{e(entry["title"])}" '
             f'allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>{cta}{link_line}'
             + "".join(f"<p>{e(p)}</p>" for p in paragraphs) + cta

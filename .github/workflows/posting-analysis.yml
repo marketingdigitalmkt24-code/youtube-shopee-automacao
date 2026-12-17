@@ -5,6 +5,9 @@ run-name: "Quantidade de posts shopee — ${{ github.event_name }}"
 # posts e grava os planos dos próximos dias (video-automation/seo/posting-experiment.json).
 # Disparada todo dia pelo relógio (shopee-heartbeat.yml); o cron é só reserva.
 on:
+  push:
+    branches: [main]
+    paths: ["video-automation/site/**"]
   schedule:
     - cron: "17 6 * * *"   # 03:17 Brasília
   workflow_dispatch:
@@ -20,6 +23,7 @@ concurrency:
 
 jobs:
   analyze:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

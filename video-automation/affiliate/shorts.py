@@ -276,6 +276,20 @@ def build_short_title(main_title: str, display_name: str, hook: str = "") -> str
     return title + tag
 
 
+def buying_tip(name: str, category: str) -> str:
+    product = f"{name} {category}".casefold()
+    checks = [
+        (r"carregador|power bank|cabo usb", "Compare a potência e o tipo de conector com as especificações do seu aparelho."),
+        (r"organizador|prateleira|armário", "Meça o espaço disponível e compare altura, largura e profundidade com as medidas do anúncio."),
+        (r"lençol|edredom|cama|colchão", "Compare as medidas do colchão com as da opção escolhida e confira quais peças vêm no kit."),
+        (r"tênis|sandália|calçado", "Compare o comprimento do pé em centímetros com a tabela do vendedor."),
+        (r"vestido|camiseta|calça|blusa", "Confira a tabela de medidas e veja nas avaliações como a peça veste."),
+        (r"cozinha|forma|panela", "Confira as dimensões, o material e as instruções de uso do fabricante."),
+    ]
+    return next((tip for pattern, tip in checks if re.search(pattern, product)),
+                "Compare as opções disponíveis e confira as fotos nas avaliações antes de escolher.")
+
+
 def build_short_description(affiliate_url: str, display_name: str, keyword: str,
                             hashtags: str, has_full_video: bool = True, code_line: str = "") -> str:
     """Link de afiliado na 1ª linha; na 2ª, o vídeo completo (ou o canal, se o horário é só Short)."""
@@ -287,7 +301,7 @@ def build_short_description(affiliate_url: str, display_name: str, keyword: str,
         second,
         *([code_line] if code_line else []),
         f"{display_name} da Shopee — {keyword}. Confira as opções e o frete para o seu CEP.",
-        "Veja mais achadinhos da internet no canal.",
+        buying_tip(display_name, keyword),
         "💬 Preço ou avaliações? Conte nos comentários o que pesa mais na sua escolha.",
         "",
         "No Shorts o YouTube não deixa clicar no link da descrição: copie o link acima"
@@ -328,7 +342,7 @@ def build_facebook_description(tracking_url: str, display_name: str, keyword: st
          else "💬 Que detalhe você gostaria de ver de perto? Conte nos comentários!"),
         "",
         f"{benefit}".strip(),
-        "Confira preço, frete, medidas e avaliações no anúncio antes de comprar.",
+        buying_tip(display_name, keyword),
         "",
         f"👉 Veja {display_name} na Shopee: {tracking_url}",
         "",
@@ -375,7 +389,8 @@ def build_instagram_caption(display_name: str, keyword: str, benefit: str, hasht
         *([] if comment_keyword() else ["💬 Preço ou avaliações? Conte nos comentários o que pesa mais na sua escolha."]),
         "",
         f"{benefit}".strip(),
-        f"Confira o preço de {name} com frete para o seu CEP e veja as fotos nas avaliações antes de decidir.",
+        buying_tip(name, keyword),
+        f"Confira o preço de {name} com frete para o seu CEP.",
     ]
     extra = [q for q in (searches or []) if q and q.casefold() != name.casefold()][:4]
     seo_terms = list(dict.fromkeys([f"{name} shopee", *([f"{keyword} shopee"] if category else []),
