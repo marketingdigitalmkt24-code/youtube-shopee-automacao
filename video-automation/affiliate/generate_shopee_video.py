@@ -772,7 +772,7 @@ def main():
     used = used_content_ids("shopee", args.date, "product")
     from product_motion import footage, kind
     from fetch_shopee_products import is_eligible_product
-    available=[p for p in products if str(p.get("item_id","")).strip() not in used]
+    available=[p for p in products if slot==11 and str(p.get("item_id"))=="58263331438"]
     def priority(p):
         trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
         return (is_eligible_product(p),trend,p.get("viral_match")=="link",

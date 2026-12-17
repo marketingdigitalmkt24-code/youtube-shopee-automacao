@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      FACEBOOK_SLOTS: "11"
+      INSTAGRAM_SLOTS: "11"
       SHOPEE_SITE_URL: ${{ vars.SHOPEE_SITE_URL }}
       SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
       SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
@@ -42,27 +44,17 @@ jobs:
           ffmpeg -version | head -n 1
       - name: Install Python dependencies
         run: python -m pip install -r video-automation/affiliate/requirements.txt
-      - name: Validate required feed and YouTube secrets
+      - name: Recuperar oferta exata do Short já publicado
         run: |
-          set -euo pipefail
-          for name in SHOPEE_APP_ID SHOPEE_APP_SECRET; do
-            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
-          done
-          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN_SHOPEE; do
-            if [ -z "${!name:-}" ]; then echo "Missing required secret: $name"; exit 1; fi
-          done
-      - name: Validate YouTube OAuth and Shopee channel without publishing
-        run: |
-          python video-automation/affiliate/upload_youtube.py --channel shopee --date ""2026-12-17"" --slot ""11"" --check-channel
-      - name: Fetch real products directly from official Shopee Affiliate API
-        env:
-          RUN_SLOT: "11"
-          RUN_DATE: "2026-12-17"
-          # Horários de Trends: radar viral (Shorts em alta) -> Google Trends -> mais vendidos.
-          SHOPEE_DISCOVERY_MODE: ${{ inputs.discovery || '' }}
-        run: |
-          python video-automation/affiliate/fetch_shopee_products.py \
-            --slot "$RUN_SLOT" --date "$RUN_DATE" --output "$RUNNER_TEMP/shopee-products.json"
+          cd video-automation/affiliate
+          python - <<'PY'
+          from fetch_shopee_products import fetch_product_by_item_id
+          import json, os, pathlib
+          products=fetch_product_by_item_id("58263331438",os.environ["SHOPEE_APP_ID"],os.environ["SHOPEE_APP_SECRET"])
+          assert products and str(products[0]["item_id"])=="58263331438"
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"shopee-products.json"
+          p.write_text(json.dumps({"ok":True,"source":"Shopee Affiliate API productOfferV2","products":products}))
+          PY
       - name: Generate original product video, voiceover, subtitles and SEO
         env:
           RUN_DATE: "2026-12-17"
@@ -71,21 +63,6 @@ jobs:
           python video-automation/affiliate/generate_shopee_video.py \
             --products-json "$RUNNER_TEMP/shopee-products.json" \
             --date "$RUN_DATE" --slot "$RUN_SLOT"
-      - name: Validate vertical Short (same product, link in description)
-        env:
-          RUN_DATE: "2026-12-17"
-          RUN_SLOT: "11"
-        run: |
-          python video-automation/affiliate/upload_youtube.py \
-            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short --dry-run
-      - name: Upload Short pointing to the main video
-        env:
-          RUN_DATE: "2026-12-17"
-          RUN_SLOT: "11"
-        run: |
-          python video-automation/affiliate/upload_youtube.py \
-            --channel shopee --date "$RUN_DATE" --slot "$RUN_SLOT" --short \
-            --privacy-status "$YOUTUBE_UPLOAD_PRIVACY_STATUS"
       - name: Post vertical video on the Facebook page (tracking link)
         # Roda depois do YouTube e nunca derruba a publicação do YouTube.
         # Em dry_run (sem facebook_test) só valida o vídeo e o token (FACEBOOK_TOKEN_CHECK); nada publicado.
