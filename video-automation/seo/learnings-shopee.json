@@ -1,207 +1,158 @@
 {
   "channel": "shopee",
-  "generated_at": "2026-12-15T10:02:03+00:00",
-  "videos_analyzed": 192,
+  "generated_at": "2026-12-17T17:54:35+00:00",
+  "videos_analyzed": 188,
   "boost_terms": {
-    "masculina": 1.5,
-    "beira": 1.478,
-    "rio": 1.478,
-    "vizzano": 1.478,
-    "moleca": 1.478,
-    "profissional": 1.36,
-    "oleos": 1.354,
-    "teia": 1.347,
+    "frutas": 1.5,
+    "achei": 1.5,
+    "legumes": 1.5,
+    "fatiador": 1.5,
+    "eletrico": 1.489,
+    "masculina": 1.429,
+    "aco": 1.365,
+    "multifuncional": 1.25,
+    "vegetais": 1.25,
+    "conhecia": 1.25,
+    "voce": 1.25,
     "cabelo": 1.25,
-    "sandalia": 1.222,
-    "moda": 1.177,
-    "feminina": 1.138,
-    "roupa": 1.112,
-    "papete": 1.0,
-    "marroquino": 1.0,
-    "hidratacao": 1.0,
-    "fina": 1.0,
-    "maria": 1.0,
-    "ouro": 1.0,
-    "efeito": 0.932,
-    "fitness": 0.932,
-    "macho": 0.932,
-    "modesta": 0.932,
-    "achadinho": 0.825,
-    "beleza": 0.819,
-    "banheiro": 0.761,
-    "produtos": 0.752,
-    "azaleia": 0.75,
-    "ortopedica": 0.75,
-    "ultra": 0.75,
-    "passo": 0.75,
-    "cores": 0.72,
-    "roupas": 0.704,
-    "geladeira": 0.7,
-    "gaveta": 0.687,
-    "evangelica": 0.618,
-    "shorts": 0.6,
-    "quarto": 0.577,
-    "2026": 0.569,
-    "itens": 0.556
+    "inox": 1.006,
+    "laminas": 1.0,
+    "papete": 0.976,
+    "roupa": 0.817,
+    "profissional": 0.793,
+    "industrial": 0.75,
+    "churrasco": 0.75,
+    "grill": 0.75,
+    "azaleia": 0.727,
+    "ortopedica": 0.727,
+    "passo": 0.685,
+    "beleza": 0.641,
+    "dobravel": 0.627,
+    "inoxidavel": 0.622,
+    "macho": 0.603,
+    "moda": 0.603,
+    "modesta": 0.603,
+    "fitness": 0.603,
+    "ultra": 0.598,
+    "shorts": 0.572,
+    "feminina": 0.563,
+    "independencia": 0.552,
+    "nicho": 0.552,
+    "bau": 0.552,
+    "prateleira": 0.552,
+    "estimula": 0.552,
+    "organizar": 0.552,
+    "oleos": 0.531
   },
   "weak_terms": {
-    "antes": -1.0,
-    "adesiva": -1.0,
-    "veja": -1.0,
+    "bebes": -1.0,
+    "bom": -1.0,
+    "elegante": -1.0,
     "comprar": -1.0,
+    "antes": -1.0,
+    "veja": -1.0,
+    "fazer": -1.0,
+    "porta": -1.0,
+    "higiene": -1.0,
     "fita": -1.0,
+    "adesiva": -1.0,
     "decoracao": -1.0,
     "kit": -1.0,
-    "capa": -1.0,
+    "madeira": -1.0,
     "transparente": -1.0,
-    "porta": -1.0,
-    "shot": -1.0,
-    "maternidade": -1.0,
-    "personalizada": -1.0,
     "bolsa": -1.0,
     "tecido": -1.0,
     "usar": -1.0,
     "fio": -1.0,
-    "nao": -1.0,
-    "garrafa": -1.0,
-    "eletrica": -1.0
+    "garrafa": -1.0
   },
   "hook_scores": {
     "vale a pena?": {
-      "videos": 27,
-      "views_per_day": 3.403
+      "videos": 12,
+      "views_per_day": 4.208
     },
     "veja antes de comprar": {
-      "videos": 88,
-      "views_per_day": 2.77
+      "videos": 80,
+      "views_per_day": 1.796
     },
     "achadinho da Shopee": {
-      "videos": 77,
-      "views_per_day": 10.699
+      "videos": 81,
+      "views_per_day": 6.497
     }
   },
   "top_videos": [
     {
       "id": "VEknbQ5TW_k",
       "title": "Achadinho da Shopee: ANA1108 Clipe de Cabelo Estrela Dopamina | achadinhos shopee #shorts",
-      "views": 901,
-      "views_per_day": 305.182,
+      "views": 902,
+      "views_per_day": 170.818,
       "engagement": 0.0033
+    },
+    {
+      "id": "HqQmJ8Z-BCQ",
+      "title": "Achei na Shopee: Ralador De Legumes Cortador Fatiador #shorts",
+      "views": 125,
+      "views_per_day": 97.548,
+      "engagement": 0.0
+    },
+    {
+      "id": "gVQuSwIL-yg",
+      "title": "Você conhecia? Fatiador de Legumes com Lâmina de Aço da Shopee #shorts",
+      "views": 140,
+      "views_per_day": 81.475,
+      "engagement": 0.0
+    },
+    {
+      "id": "ivNqj835AzI",
+      "title": "Você conhecia? Espeto Giratório Elétrico Churrasco da Shopee #shorts",
+      "views": 151,
+      "views_per_day": 72.14,
+      "engagement": 0.0199
+    },
+    {
+      "id": "svrQSAPyFJ8",
+      "title": "Achadinho da Shopee: Fatiador Profissional Multifuncional | achadinhos shopee #shorts",
+      "views": 152,
+      "views_per_day": 46.311,
+      "engagement": 0.0066
     },
     {
       "id": "ME0c4czfisw",
       "title": "Achadinho da Shopee: Sandália Papete Feminina Ortopédica | moda #shorts",
-      "views": 129,
-      "views_per_day": 92.753,
-      "engagement": 0.0078
+      "views": 146,
+      "views_per_day": 39.259,
+      "engagement": 0.0068
     },
     {
       "id": "5uxDw452IZ0",
       "title": "Achadinho da Shopee: ULTRA HIDRATAÇÃO EFEITO TEIA COM ÓLEOS | achadinhos shopee #shorts",
-      "views": 148,
-      "views_per_day": 86.859,
+      "views": 151,
+      "views_per_day": 37.45,
       "engagement": 0.0
     },
     {
-      "id": "Hp_W03i3JRY",
-      "title": "1/2/3 Forro Antiderrapante Para Gaveta da Shopee: veja antes de comprar | organização #shorts",
-      "views": 605,
-      "views_per_day": 46.932,
-      "engagement": 0.0083
-    },
-    {
-      "id": "WVi2j1V0UgA",
-      "title": "Achadinho da Shopee: Vestido Longo Bordado Moda Evangélica | moda #shorts",
-      "views": 144,
-      "views_per_day": 36.415,
+      "id": "ePaokLZOmZo",
+      "title": "Achei na Shopee: Organizador Infantil Brinquedos Prateleira #shorts",
+      "views": 77,
+      "views_per_day": 35.67,
       "engagement": 0.0
     },
     {
       "id": "fKgeJ5xhJZY",
       "title": "Cesto De Roupa 40x70 30x50Cm Caixa da Shopee: vale a pena? | cozinha #shorts",
       "views": 167,
-      "views_per_day": 34.148,
+      "views_per_day": 23.134,
       "engagement": 0.0
     },
     {
-      "id": "WewbfUTx1to",
-      "title": "Achadinho da Shopee: Caixa Multiuso Monte Líbano Rattan | cozinha #shorts",
-      "views": 57,
-      "views_per_day": 31.179,
-      "engagement": 0.0
-    },
-    {
-      "id": "cFlImEAu5bk",
-      "title": "Gaby Show Sandália Feminina Serena 03 H da Shopee: veja antes de comprar | moda #shorts",
-      "views": 99,
-      "views_per_day": 29.204,
-      "engagement": 0.0
-    },
-    {
-      "id": "nqaJjBpiPM0",
-      "title": "Achadinho da Shopee: Rasteirinha Feminina Confortável Flat Leve | moda #shorts",
-      "views": 117,
-      "views_per_day": 26.65,
-      "engagement": 0.0
-    },
-    {
-      "id": "v57d8jmVa3I",
-      "title": "Achadinho da Shopee: Piso Vinílico Revestimento de Chão Madeira | casa e decoração #shorts",
-      "views": 44,
-      "views_per_day": 22.514,
+      "id": "WVi2j1V0UgA",
+      "title": "Achadinho da Shopee: Vestido Longo Bordado Moda Evangélica | moda #shorts",
+      "views": 144,
+      "views_per_day": 22.921,
       "engagement": 0.0
     }
   ],
   "low_videos": [
-    {
-      "id": "gnPJngVhxj4",
-      "title": "Celimax The Vita A Retinal Shot Tightening da Shopee: vale a pena? | beleza #shorts",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "7PuDXji5xk8",
-      "title": "Garrafa Inox Térmica L/ L/ L/ L da Shopee: vale a pena? | cozinha",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "WpUXc7-W0NE",
-      "title": "Omeleteira Elétrica Agratto Mr Cheff Inox da Shopee: veja antes de comprar | achadinhos shopee",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "ZceEFx7oujQ",
-      "title": "Avião A Jato De Combate De Espuma da Shopee: vale a pena? | cozinha",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "Woors4FtHhI",
-      "title": "Achadinho da Shopee: Livro Livro pavimento | papelaria",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "IP0A0yuZjDc",
-      "title": "Bebe Higiene Conjunto Completo Decoração da Shopee: vale a pena? | casa e decoração",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
-    {
-      "id": "WgMSXo3Vmbk",
-      "title": "Bebe Higiene Conjunto Completo Decoração da Shopee: vale a pena? | casa e decoração #shorts",
-      "views": 0,
-      "views_per_day": 0.0,
-      "engagement": 0.0
-    },
     {
       "id": "mo6k4GLK46U",
       "title": "Óleo Finalizador Óleo Extraordinário, Anti da Shopee: veja antes de comprar | beleza #shorts",
@@ -222,137 +173,203 @@
       "views": 0,
       "views_per_day": 0.0,
       "engagement": 0.0
+    },
+    {
+      "id": "ROeGubKvUrE",
+      "title": "Creatina Monohidratada Pura , , 600 da Shopee: veja antes de comprar | achadinhos shopee #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "E4LRvtOV_9A",
+      "title": "Gel de limpeza altamente eficaz contra da Shopee: veja antes de comprar | achadinhos shopee #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "pUM6XaRVmHU",
+      "title": "Creme Gel Regenerador Facial Gota da Shopee: veja antes de comprar | beleza #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "Q4nR8cyW8LU",
+      "title": "Porta Frios Empilhável Transparente da Shopee: veja antes de comprar | achadinhos shopee",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "CKn3UWdAQrI",
+      "title": "Kit Organização Bebê Bichinhos Cesto da Shopee: veja antes de comprar | bebês e crianças",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "y5UMMfwIXu8",
+      "title": "Protetor Solar Facial L'Oréal Paris Solar da Shopee: veja antes de comprar | beleza #shorts",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
+    },
+    {
+      "id": "wtPYDHzZS8Y",
+      "title": "Protetor Solar Facial L'Oréal Paris Solar da Shopee: veja antes de comprar | beleza",
+      "views": 0,
+      "views_per_day": 0.0,
+      "engagement": 0.0
     }
   ],
   "recommendations": [
-    "Títulos longos (>70) estão trazendo mais visualizações por dia.",
-    "Termos que puxam audiência (priorizados nas tags e na escolha de buscas): masculina, beira, rio, vizzano, moleca, profissional, oleos, teia, cabelo, sandalia.",
-    "Termos abaixo da média (perdem prioridade): antes, adesiva, veja, comprar, fita, decoracao, kit, capa.",
+    "Títulos curtos (≤70) estão trazendo mais visualizações por dia.",
+    "Termos que puxam audiência (priorizados nas tags e na escolha de buscas): frutas, achei, legumes, fatiador, eletrico, masculina, aco, multifuncional, vegetais, conhecia.",
+    "Termos abaixo da média (perdem prioridade): bebes, bom, elegante, comprar, antes, veja, fazer, porta.",
     "Gancho de título com melhor resultado: “achadinho da Shopee”."
   ],
-  "median_views_per_day": 0.655,
-  "mean_views_per_day": 6.039,
-  "short_hook_scores": {},
+  "median_views_per_day": 0.629,
+  "mean_views_per_day": 5.624,
+  "short_hook_scores": {
+    "olha esse achadinho": {
+      "videos": 1,
+      "views_per_day": 6.566
+    },
+    "você conhecia": {
+      "videos": 5,
+      "views_per_day": 31.358
+    },
+    "achei na shopee": {
+      "videos": 6,
+      "views_per_day": 24.904
+    },
+    "para tudo": {
+      "videos": 3,
+      "views_per_day": 8.053
+    }
+  },
   "viral_references": [
     {
       "video_id": "grRpbqyA-jc",
       "title": "Espeto Elétrico com Rotação Automática para Churrasqueira 🥩 #achadinhosshopee #shopee #achadinhos",
       "channel_title": "Querido Diário de Ofertas",
-      "views": 124665,
-      "views_per_hour": 5660.2,
+      "views": 3155068,
+      "views_per_hour": 40501.3,
       "product": "espeto elétrico com rotação"
     },
     {
       "video_id": "gl6veOtuoT4",
       "title": "Descobri esse spray removedor de sujeira encardida",
       "channel_title": "Achadinhos Nacionais (BR)",
-      "views": 304034,
-      "views_per_hour": 4824.0,
+      "views": 370452,
+      "views_per_hour": 3115.6,
       "product": "spray removedor de sujeira"
     },
     {
       "video_id": "y-BtZukpxuE",
       "title": "Preciso dessa mini escova alisadora!",
       "channel_title": "Achadinhos Nacionais (BR)",
-      "views": 218867,
-      "views_per_hour": 2604.6,
+      "views": 236668,
+      "views_per_hour": 1691.6,
       "product": "mini escova alisadora"
+    },
+    {
+      "video_id": "P7Kmu9HkxNo",
+      "title": "Colher de Inox para Fazer Almôndegas sem Enrolar 🍽️ #achadinhosshopee #shopee #achadinhos",
+      "channel_title": "Querido Diário de Ofertas",
+      "views": 33270,
+      "views_per_hour": 1591.6,
+      "product": "colher de inox para fazer"
+    },
+    {
+      "video_id": "vb0dP-dbIe0",
+      "title": "É baratinho e vai te ajudar muito na limpeza 🤩🥳 #publi #achadinhos #shopee",
+      "channel_title": "Dicas Ana Cecília",
+      "views": 31981,
+      "views_per_hour": 1546.1,
+      "product": ""
+    },
+    {
+      "video_id": "iOQO870u0dc",
+      "title": "Essa pasta reparadora faz milagres",
+      "channel_title": "Achadinhos Nacionais (BR)",
+      "views": 28089,
+      "views_per_hour": 1411.0,
+      "product": "pasta reparadora faz"
+    },
+    {
+      "video_id": "NtdifE4oi2A",
+      "title": "Cantinho do Café de Parede em MDF com Prateleiras e Ganchos #shopee",
+      "channel_title": "O garimpo Delas ",
+      "views": 93217,
+      "views_per_hour": 1343.1,
+      "product": "cantinho do café de parede"
     },
     {
       "video_id": "jo57og2puh0",
       "title": "🏆 TOP 5 COMPRAS NACIONAIS 🇧🇷ids no 1º comentário #comprinhas #comprasonline #vestidos",
       "channel_title": "Vivian Palacio",
-      "views": 20815,
-      "views_per_hour": 1068.8,
+      "views": 38997,
+      "views_per_hour": 517.5,
       "product": "nacionais ids"
     },
     {
-      "video_id": "kw9L30C9c5c",
-      "title": "Rasteirinha Feminina Linda e Confortável! O Achadinho que Você Precisa 🌻 #Shorts",
-      "channel_title": "Vitrine Delas",
-      "views": 163512,
-      "views_per_hour": 1064.9,
-      "product": "rasteirinha feminina"
+      "video_id": "3sUlNlE5GtY",
+      "title": "Minha cozinha ficou luxuosa com essa tinta!",
+      "channel_title": "Achadinhos Nacionais (BR)",
+      "views": 29332,
+      "views_per_hour": 432.0,
+      "product": "ficou luxuosa"
+    },
+    {
+      "video_id": "8jsaU2ctpFQ",
+      "title": "Comprinhas shopee ✨",
+      "channel_title": "Rafaela Duarte",
+      "views": 6409,
+      "views_per_hour": 407.8,
+      "product": ""
+    },
+    {
+      "video_id": "SL95SrrU1JY",
+      "title": "Balcão de cozinha baratinho 🤌🏻 #achadinhosparacasa #shopee",
+      "channel_title": "Achados Da Vez ",
+      "views": 27050,
+      "views_per_hour": 381.8,
+      "product": ""
     },
     {
       "video_id": "wcDft_HcIm4",
       "title": "Gordofredo | Só Algumas Comprinhas",
       "channel_title": "Gordofredo",
-      "views": 20544,
-      "views_per_hour": 1056.2,
+      "views": 24828,
+      "views_per_hour": 329.6,
       "product": ""
     },
     {
       "video_id": "iS7C243CY3A",
       "title": "Árvore de Natal cheinha que impressiona 🎄 #shorts",
       "channel_title": "Tudo Pra Sua Casa",
-      "views": 28678,
-      "views_per_hour": 666.5,
+      "views": 29195,
+      "views_per_hour": 295.2,
       "product": "árvore de natal cheinha"
-    },
-    {
-      "video_id": "f5y8hL-sC0o",
-      "title": "Fatiador de legumes 16 em 1 por R$ 38,90 🥕",
-      "channel_title": "Achadinhos Shopee Oficial",
-      "views": 27488,
-      "views_per_hour": 598.5,
-      "product": "fatiador de legumes"
-    },
-    {
-      "video_id": "aAt0BJBaAx4",
-      "title": "elastico extensor com pedal #elastico #extensor #achadinhosshopee #elasticocompedal",
-      "channel_title": " Ofertas e dicas de compra",
-      "views": 69315,
-      "views_per_hour": 589.5,
-      "product": "elastico extensor com pedal"
     },
     {
       "video_id": "6Dxxpwh6b8U",
       "title": "VENTILA E ILUMINA  #achadinhos #shopee #dicas",
       "channel_title": "Especialista Utilitário ",
-      "views": 31312,
-      "views_per_hour": 536.3,
+      "views": 32696,
+      "views_per_hour": 286.1,
       "product": ""
     },
     {
-      "video_id": "YjA9pCAu6rw",
-      "title": "CLIQUE AQUI 👇🏻👇🏻 #achadinhos #shopee #modaevangelicafeminina",
-      "channel_title": "Jeito da Jo",
-      "views": 55211,
-      "views_per_hour": 467.8,
-      "product": ""
-    },
-    {
-      "video_id": "UdMzn0WNM9g",
-      "title": "#achadinhos #casa #cozinha",
-      "channel_title": "Canal Rompendo Em Fé",
-      "views": 65641,
-      "views_per_hour": 430.3,
-      "product": ""
-    },
-    {
-      "video_id": "1mMH6VNrk10",
-      "title": "CLIQUE AQUI 👇🏻 #sandálias #modafeminina #achadinhos #shopee",
-      "channel_title": "Jeito da Jo",
-      "views": 39573,
-      "views_per_hour": 420.9,
-      "product": ""
-    },
-    {
-      "video_id": "XPSIhop9WI0",
-      "title": "Essa frigideira elétrica é uma delicia para fritar carne!",
-      "channel_title": "Achadinhos Nacionais (BR)",
-      "views": 63969,
-      "views_per_hour": 410.0,
-      "product": "delicia para fritar carne"
-    },
-    {
-      "video_id": "kiBJlhaOTTQ",
-      "title": "👇🏻 COMPRE AQUI NO LINK👇🏻 #achadinhos #PRAIA #shopee #piscina",
-      "channel_title": "Jeito da Jo",
-      "views": 18211,
-      "views_per_hour": 404.4,
-      "product": ""
+      "video_id": "f5y8hL-sC0o",
+      "title": "Fatiador de legumes 16 em 1 por R$ 38,90 🥕",
+      "channel_title": "Achadinhos Shopee Oficial",
+      "views": 27609,
+      "views_per_hour": 271.2,
+      "product": "fatiador de legumes"
     }
   ]
 }
