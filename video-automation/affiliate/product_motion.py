@@ -204,14 +204,14 @@ def make_insert(name,photo,item,folder,vertical):
     with Image.open(photo) as img:
         product=img.convert("RGB")
     if vertical:
-        center,top,xy,box=350,465,(52,132),(596,310)
+        center,top,xy,box=350,490,(52,218),(596,252)
     else:
         center,top,xy,box=917,144,(38,70),(528,507)
     draw.rounded_rectangle((*xy,xy[0]+box[0],xy[1]+box[1]),28,"white")
     fit=ImageOps.contain(product,box,Image.Resampling.LANCZOS)
     bg.paste(fit,(xy[0]+(box[0]-fit.width)//2,xy[1]+(box[1]-fit.height)//2))
     title(center,top+425,TITLES[k],41,573,"white")
-    title(center,85 if vertical else top+477,"USO ILUSTRATIVO" if k!="detail" else "DETALHE DA FOTO",25,573,"#FFC763")
+    title(center,180 if vertical else top+477,"USO ILUSTRATIVO" if k!="detail" else "DETALHE DA FOTO",25,573,"#FFC763")
     cmd=["ffmpeg","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{size[0]}x{size[1]}",
          "-r","24","-i","-","-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(path)]
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
