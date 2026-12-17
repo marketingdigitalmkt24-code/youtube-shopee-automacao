@@ -178,51 +178,8 @@ def diagram(k,t,photo):
             h=16+66*abs(math.sin(16*t+i*.68))
             rect(193+22*i,247-h,13,h*2,teal,6)
     else:
-        im=ImageOps.fit(photo,(620,420),Image.Resampling.LANCZOS)
-        x=int(117+386*p)
-        lens=im.crop((x-58,152,x+58,268)).resize((212,212),Image.Resampling.LANCZOS)
-        mask=Image.new("L",lens.size)
-        ImageDraw.Draw(mask).ellipse((0,0,211,211),255)
-        im.paste(lens,(x-106,104),mask)
-        ImageDraw.Draw(im).ellipse((x-106,104,x+106,316),outline=accent,width=9)
+        # The generic edit uses the full photo. This sample is for storyboard previews.
+        fit=ImageOps.contain(photo,(560,364))
+        im.paste(fit,((620-fit.width)//2,(420-fit.height)//2))
+        rect(34,392,1+int(548*p),8,teal,4)
     return im
-
-
-def make_insert(name,photo,item,folder,vertical):
-    source=footage(item)
-    if source:
-        return source,"footage"
-    k=kind(name)
-    path=folder/("focus-vertical.mp4" if vertical else "focus-wide.mp4")
-    size=(720,1280) if vertical else (1280,720)
-    bg=Image.new("RGB",size,ink)
-    draw=ImageDraw.Draw(bg)
-    def title(cx,y,text,sz,w,color):
-        while draw.textlength(text,font=font(sz))>w and sz>16:
-            sz-=2
-        draw.text((cx,y),text,font=font(sz),anchor="mm",fill=color)
-    with Image.open(photo) as img:
-        product=img.convert("RGB")
-    if vertical:
-        center,top,xy,box=350,490,(52,218),(596,252)
-    else:
-        center,top,xy,box=917,144,(38,70),(528,507)
-    draw.rounded_rectangle((*xy,xy[0]+box[0],xy[1]+box[1]),28,"white")
-    fit=ImageOps.contain(product,box,Image.Resampling.LANCZOS)
-    bg.paste(fit,(xy[0]+(box[0]-fit.width)//2,xy[1]+(box[1]-fit.height)//2))
-    title(center,top+425,TITLES[k],41,573,"white")
-    title(center,180 if vertical else top+477,"USO ILUSTRATIVO" if k!="detail" else "DETALHE DA FOTO",25,573,"#FFC763")
-    cmd=["ffmpeg","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{size[0]}x{size[1]}",
-         "-r","24","-i","-","-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(path)]
-    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-    try:
-        for i in range(72):
-            frame=bg.copy()
-            frame.paste(diagram(k,i/71,product).resize((568,386)),(center-284,top))
-            proc.stdin.write(frame.tobytes())
-    finally:
-        proc.stdin.close()
-        result=proc.wait()
-    if result:
-        raise RuntimeError("Falha na animação de uso")
-    return path,k

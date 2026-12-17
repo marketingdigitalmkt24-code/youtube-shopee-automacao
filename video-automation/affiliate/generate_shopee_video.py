@@ -492,36 +492,41 @@ def render_story_video(slides: list[Path], audio: Path, subtitles: Path, output:
     """
     import subprocess
 
-    count = max(1, len(slides))
-    fade = fade if count > 1 else 0.0
-    # Cada cena dura o mesmo; as transições se sobrepõem, então somamos o tempo delas.
-    segment = max(1.0 if fade == 0 else 2.5, (duration + fade * (count - 1)) / count)
-    frames = int(round(segment * 30))
-    inputs, filters = [], []
-    for index, slide in enumerate(slides):
-        inputs.extend(["-loop", "1", "-framerate", "30", "-t", f"{segment:.3f}", "-i", str(slide)])
-        zoom_in = index % 2 == 0
-        zoom = (f"1.0+{zoom_amount}*on/{frames}" if zoom_in
-                else f"{1 + zoom_amount:.3f}-{zoom_amount}*on/{frames}")
-        filters.append(
-            f"[{index}:v]scale={int(size[0] * 1.2)}:{int(size[1] * 1.2)},"
-            f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={size[0]}x{size[1]}:fps=30,"
-            f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{index}]"
-        )
-    last = "v0"
-    transitions = ["fade", "slideleft", "fade", "slideleft"]
-    if fade == 0 and count > 1:
-        # Cortes secos (ritmo de Shorts): concatena os planos em sequência.
-        filters.append("".join(f"[v{index}]" for index in range(count)) + f"concat=n={count}:v=1:a=0[cut]")
-        last = "cut"
-    for index in range(1, count if fade > 0 else 1):
-        offset = index * (segment - fade)
-        label = f"x{index}"
-        filters.append(
-            f"[{last}][v{index}]xfade=transition={transitions[index % len(transitions)]}:"
-            f"duration={fade:.2f}:offset={offset:.3f},fps=30[{label}]"
-        )
-        last = label
+    if len(slides)==1 and slides[0].suffix==".mp4":
+        count,segment,last=1,1.2,"base"
+        inputs=["-i",str(slides[0])]
+        filters=[f"[0:v]fps=30,scale={size[0]}:{size[1]},setsar=1[base]"]
+    else:
+        count = max(1, len(slides))
+        fade = fade if count > 1 else 0.0
+        # Cada cena dura o mesmo; as transições se sobrepõem, então somamos o tempo delas.
+        segment = max(1.0 if fade == 0 else 2.5, (duration + fade * (count - 1)) / count)
+        frames = int(round(segment * 30))
+        inputs, filters = [], []
+        for index, slide in enumerate(slides):
+            inputs.extend(["-loop", "1", "-framerate", "30", "-t", f"{segment:.3f}", "-i", str(slide)])
+            zoom_in = index % 2 == 0
+            zoom = (f"1.0+{zoom_amount}*on/{frames}" if zoom_in
+                    else f"{1 + zoom_amount:.3f}-{zoom_amount}*on/{frames}")
+            filters.append(
+                f"[{index}:v]scale={int(size[0] * 1.2)}:{int(size[1] * 1.2)},"
+                f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={size[0]}x{size[1]}:fps=30,"
+                f"trim=duration={segment:.3f},setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{index}]"
+            )
+        last = "v0"
+        transitions = ["fade", "slideleft", "fade", "slideleft"]
+        if fade == 0 and count > 1:
+            # Cortes secos (ritmo de Shorts): concatena os planos em sequência.
+            filters.append("".join(f"[v{index}]" for index in range(count)) + f"concat=n={count}:v=1:a=0[cut]")
+            last = "cut"
+        for index in range(1, count if fade > 0 else 1):
+            offset = index * (segment - fade)
+            label = f"x{index}"
+            filters.append(
+                f"[{last}][v{index}]xfade=transition={transitions[index % len(transitions)]}:"
+                f"duration={fade:.2f}:offset={offset:.3f},fps=30[{label}]"
+            )
+            last = label
     extra_inputs = []
     if insert and duration >= 4:
         path, mode = insert
@@ -673,14 +678,17 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
         raise RuntimeError(f"Narração do {label} acima de {max_seconds:.0f}s ({duration:.1f}s).")
     print(f"{label.upper()}_NARRATION: {duration:.1f}s | {narration}", flush=True)
     build_srt(narration, duration, subtitles)
-    slides = make_short_slides(display_name, keyword, photos, short_dir, benefit,
-                               has_full_video=has_full_video, shots=shot_count(duration), platform=platform,
-                               code_info=code_info, hook=hook)
-    from product_motion import make_insert
-    insert=make_insert(demo_name or display_name,photos[0],item_id,short_dir,True)
-    print(f"PRODUCT_DEMO: {platform} {insert[1]}")
-    render_story_video(slides, audio, subtitles, video, duration, insert=insert,code_info=code_info, size=(1080, 1920),
-                       subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
+    from showcase import showcase
+    from shorts import comment_keyword
+    cta={"youtube":"Acesse o site pelo canal" if code_info else "Veja o link na descrição",
+         "facebook":"Abra o link da descrição","instagram":"Acesse o link na bio"}[platform]
+    if platform in ("facebook","instagram") and comment_keyword():
+        cta=f"Comente {comment_keyword()}"
+    base,mode,source=showcase(demo_name or display_name,photos,short_dir,duration,True,platform,item_id,cta,display_name)
+    insert=(source,"footage") if source else None
+    print(f"PRODUCT_SHOWCASE: {platform} {mode}")
+    render_story_video([base], audio, subtitles, video, duration, insert=insert,code_info=code_info, size=(1080, 1920),
+                       subtitle_style=SHORT_SUBTITLE_STYLE)
     return {
         "video": str(video), "subtitles": str(subtitles),
         "title": build_short_title(main_title, display_name, hook),
@@ -832,8 +840,7 @@ def main():
         primary_image_url=image_url,
     )
     visual_images = gallery_images
-    if len(gallery_images) == 1:
-        visual_images = create_product_visual_variants(image_path, day)
+
 
     highlights = {
         "casa e decoração": "Uma opção para compor os ambientes e deixar a casa com a sua cara.",
@@ -954,9 +961,6 @@ def main():
                       suffix=f" | {keyword}")
     log_seo(audit, research)
 
-    story_slides = make_story_slides(
-        display_name, keyword, image_path, day, benefit, gallery_images=visual_images
-    )
     audio = day / f"{stem}.mp3"
     subtitles = day / f"{stem}.srt"
     video = day / f"{stem}.mp4"
@@ -969,11 +973,13 @@ def main():
     )
     duration = float(probe.stdout.strip())
     build_srt(narration, duration, subtitles)
-    from product_motion import make_insert
+    from showcase import showcase
     demo_dir=day/f"{stem}-motion"
     demo_dir.mkdir(exist_ok=True)
-    insert=make_insert(original_name,image_path,item_id,demo_dir,False)
-    render_story_video(story_slides, audio, subtitles, video, duration,insert=insert,code_info=code_info)
+    base,mode,source=showcase(original_name,visual_images,demo_dir,duration,False,"youtube",item_id,
+                              "Abra o primeiro link da descrição",display_name)
+    insert=(source,"footage") if source else None
+    render_story_video([base], audio, subtitles, video, duration,insert=insert,code_info=code_info)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
     short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(
@@ -1008,10 +1014,10 @@ def main():
         "trend_match_terms": product.get("trend_match_terms", []),
         "original_product_name": original_name,
         "display_product_name": display_name,
-        "demo_mode":insert[1],
+        "demo_mode":mode,
         "product_gallery_images_used": len(gallery_images),
         "product_visual_variants_used": len(visual_images),
-        "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_crop_variations",
+        "product_visual_mode": "official_gallery" if len(gallery_images) > 1 else "single_photo_showcase",
         "video_format": "landscape_16_9", "video_width": 1920, "video_height": 1080,
         "short": short,
         "facebook": facebook,
