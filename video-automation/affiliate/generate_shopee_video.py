@@ -606,7 +606,7 @@ SHORT_SUBTITLE_STYLE = (
 def build_short_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                         photos: list[Path], main_title: str, affiliate_url: str, hashtags: str,
                         slot: int = 11, platform: str = "youtube", date: str = "",
-                        code_info: dict | None = None, item_id="") -> dict:
+                        code_info: dict | None = None, item_id="", demo_name="") -> dict:
     """Gera o Short vertical do mesmo produto (narração própria, até 10 s).
 
     Em horários só de Short (sem vídeo horizontal) o Short não fala de "vídeo completo".
@@ -659,7 +659,7 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
                                has_full_video=has_full_video, shots=shot_count(duration), platform=platform,
                                code_info=code_info, hook=hook)
     from product_motion import make_insert
-    insert=make_insert(display_name,photos[0],item_id,short_dir,True)
+    insert=make_insert(demo_name or display_name,photos[0],item_id,short_dir,True)
     print(f"PRODUCT_DEMO: {platform} {insert[1]}")
     render_story_video(slides, audio, subtitles, video, duration, insert=insert, size=(1080, 1920),
                        subtitle_style=SHORT_SUBTITLE_STYLE, fade=0.0, zoom_amount=0.10)
@@ -716,7 +716,7 @@ def build_facebook_package(day: Path, stem: str, display_name: str, keyword: str
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title,
                                   affiliate_url, hashtags, slot=slot, platform="facebook", date=date,
-                                  code_info=code_info,item_id=product.get("item_id"))
+                                  code_info=code_info,item_id=product.get("item_id"),demo_name=product.get("name"))
     link = tracking_url or affiliate_url
     from product_code import code_line
 
@@ -738,7 +738,7 @@ def instagram_configured() -> bool:
 
 def build_instagram_package(day: Path, stem: str, display_name: str, keyword: str, benefit: str,
                             photos: list[Path], title: str, affiliate_url: str, date: str, slot: int,
-                            code_info: dict | None = None, searches: list[str] | None = None, item_id="") -> dict | None:
+                            code_info: dict | None = None, searches: list[str] | None = None, item_id="", demo_name="") -> dict | None:
     """Reels do Instagram: fala e mostra o código do produto no site (link na legenda não é clicável)."""
     from shorts import build_instagram_caption, slot_posts_instagram
 
@@ -746,7 +746,7 @@ def build_instagram_package(day: Path, stem: str, display_name: str, keyword: st
         return None
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     package = build_short_package(day, stem, display_name, keyword, benefit, photos, title, affiliate_url,
-                                  hashtags, slot=slot, platform="instagram", date=date, code_info=code_info,item_id=item_id)
+                                  hashtags, slot=slot, platform="instagram", date=date, code_info=code_info,item_id=item_id,demo_name=demo_name)
     package.update({"caption": build_instagram_caption(display_name, keyword, benefit, hashtags, code_info,
                                                               searches)})
     for key in ("description_template", "title"):
@@ -952,13 +952,13 @@ def main():
     from product_motion import make_insert
     demo_dir=day/f"{stem}-motion"
     demo_dir.mkdir(exist_ok=True)
-    insert=make_insert(display_name,image_path,item_id,demo_dir,False)
+    insert=make_insert(original_name,image_path,item_id,demo_dir,False)
     render_story_video(story_slides, audio, subtitles, video, duration,insert=insert)
     make_product_thumbnail(image_path, display_name, thumbnail, product_visuals=visual_images, keyword=keyword)
     short_hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     short = build_short_package(
         day, stem, display_name, keyword, benefit, visual_images, title, affiliate_url, short_hashtags,
-        slot=slot, date=args.date, code_info=code_info,item_id=item_id,
+        slot=slot, date=args.date, code_info=code_info,item_id=item_id,demo_name=original_name,
     )
     # Facebook e Instagram são extras: um erro neles nunca impede o vídeo do YouTube.
     try:
@@ -970,7 +970,7 @@ def main():
     try:
         instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
                                             affiliate_url, args.date, slot, code_info=code_info,
-                                            searches=related,item_id=item_id)
+                                            searches=related,item_id=item_id,demo_name=original_name)
     except Exception as error:  # noqa: BLE001
         print(f"::warning::INSTAGRAM_PACKAGE_SKIPPED: {str(error)[:200]}", flush=True)
         instagram = None

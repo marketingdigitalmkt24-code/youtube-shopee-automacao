@@ -22,6 +22,8 @@ def kind(name):
     s=unicodedata.normalize("NFKD",name.lower()).encode("ascii","ignore").decode()
     if re.search(r"\b(refil|reposicao|pecas?|capas?|filtro|lamina|acessorios?|adaptador|resistencia)\b",s):
         return "detail"
+    if re.search(r"\bbone\b",s) and "snapback" in s:
+        return "snap"
     for pattern,k in [
         ("robo aspirador|aspirador robo","robot"),("mop|rodo","mop"),
         ("liquidificador|mixer|triturador|processador de alimentos","blend"),
@@ -43,6 +45,7 @@ TITLES={
     "fan":"Circulação de ar","drawer":"Cada peça no lugar","battery":"Recarga do celular",
     "stand":"Apoie o celular","lamp":"Iluminação do ambiente","sound":"Ouça sua playlist",
     "seal":"Fechamento da embalagem","wifi":"Repetição do sinal","dryer":"Fluxo de ar",
+    "snap":"Ajuste o fecho traseiro",
     "detail":"Veja de perto",
 }
 ink="#15213B"
@@ -63,7 +66,27 @@ def diagram(k,t,photo):
         d.ellipse((x-r,y-r,x+r,y+r),c)
     def line(a,b,c=ink,w=12):
         d.line((a,b),c,w)
-    if k in ("robot","mop"):
+    if k=="snap":
+        # Rear view of a generic snapback. The two strips overlap, then snap together.
+        d.pieslice((69,35,551,545),180,360,teal)
+        d.pieslice((167,151,453,429),180,360,"#FFF4DE")
+        dot(310,37,13,ink)
+        line((310,46),(310,137),ink,5)
+        rect(69,279,111,71,teal)
+        rect(440,279,111,71,teal)
+        rect(143,293,214,47,ink)
+        for j in range(5):
+            dot(199+j*34,316,10,"white")
+        x=321-round(67*min(1,p*1.4))
+        y=221+round(72*max(0,(p-.68)/.32))
+        d.polygon([(x+130,y),(469,293),(469,340),(x+130,y+47)],accent)
+        rect(x,y,152,47,accent)
+        for j in range(4):
+            dot(x+13+j*34,y+23,9,"white" if p>.98 else ink)
+        if p>.98:
+            line((296,368),(310,382),teal,8)
+            line((310,382),(347,355),teal,8)
+    elif k in ("robot","mop"):
         for y in range(100,410,84):
             line((0,y),(620,y),"#E5D5BB",4)
         x=75+p*456

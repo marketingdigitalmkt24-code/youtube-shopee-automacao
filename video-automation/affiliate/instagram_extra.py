@@ -167,7 +167,7 @@ def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = Tru
     benefit = "Veja as fotos do anúncio e confira medidas, materiais e o que acompanha antes de escolher."
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     caption = build_instagram_caption(display_name, keyword, benefit, hashtags, code_info)
-    return {"item_id": item_id, "folder": folder, "photos": photos, "display_name": display_name,
+    return {"item_id": item_id, "demo_name":product.get("name"), "folder": folder, "photos": photos, "display_name": display_name,
             "keyword": keyword, "code_info": code_info, "benefit": benefit, "hashtags": hashtags,
             "caption": caption, "affiliate_url": str(product["affiliate_url"])}
 
@@ -196,7 +196,7 @@ def build_media(info: dict, kind: str, date: str, index: int) -> list[Path]:
 
         package = build_short_package(folder, f"extra-{index:02d}", info["display_name"], info["keyword"],
                                       info["benefit"], photos, "", info["affiliate_url"], info["hashtags"],
-                                      slot=11, platform="instagram", date=date, code_info=info["code_info"],item_id=info["item_id"])
+                                      slot=11, platform="instagram", date=date, code_info=info["code_info"],item_id=info["item_id"],demo_name=info.get("demo_name"))
         return [Path(package["video"])]
     raise ValueError(kind)
 

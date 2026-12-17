@@ -14,6 +14,8 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(kind("Robô Aspirador de Pó"),"robot")
         self.assertEqual(kind("Refil para mop"),"detail")
         self.assertEqual(kind("Organizador de gaveta"),"drawer")
+        self.assertEqual(kind("Boné Bordado Bulls estilo Chicago aba curva SnapBack"),"snap")
+        self.assertEqual(kind("Boné fechado"),"detail")
         self.assertIsNone(footage("../123"))
         image=Image.new("RGB",(480,480),"white")
         for k in TITLES:
