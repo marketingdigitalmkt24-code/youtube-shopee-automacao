@@ -189,6 +189,9 @@ def build_display_product_name(value: str, max_chars: int = 42) -> str:
 
 def infer_product_category(product_name: str, source_keyword: str) -> str:
     """Prefer product-title evidence over a broad API search bucket."""
+    from variety import identify
+    if identify(product_name)[0]=="informática":
+        return "informática"
     tokens = words(product_name)
     kitchen_terms = {
         "tampa", "tampas", "alimento", "alimentos", "cozinha", "pote", "potes",
@@ -231,7 +234,7 @@ def infer_product_category(product_name: str, source_keyword: str) -> str:
     baby_terms = {"bebe", "bebes", "maternidade", "fralda", "fraldas", "mamadeira", "chupeta", "enxoval"}
     if tokens & baby_terms:
         return "bebês e crianças"
-    beauty_terms = {"maquiagem", "batom", "base", "perfume", "creme", "skincare", "serum",
+    beauty_terms = {"maquiagem", "batom", "perfume", "creme", "skincare", "serum",
                     "retinal", "retinol", "hidratante", "shampoo", "condicionador", "protetor", "cilios"}
     if tokens & beauty_terms:
         return "beleza"
@@ -806,7 +809,19 @@ def main():
     used = used_content_ids("shopee", args.date, "product")
     from product_motion import footage, kind
     from fetch_shopee_products import is_eligible_product
-    available=[p for p in products if str(p.get("item_id","")).strip() not in used]
+    from variety import recent,key,reserve
+    seen=recent(args.date)
+    available=[p for p in products if str(p.get("item_id","")).strip() not in used and key(p["name"]) not in seen]
+    if not available:
+        from fetch_shopee_products import KEYWORDS,fetch_products,rank_products
+        for offset in range(1,5):
+            try:
+                offers=fetch_products(KEYWORDS[(slot+offset)%len(KEYWORDS)],os.environ["SHOPEE_APP_ID"],os.environ["SHOPEE_APP_SECRET"])
+            except (RuntimeError,requests.RequestException):
+                continue
+            available=[p for p in rank_products(offers) if str(p["item_id"]) not in used and key(p["name"]) not in seen]
+            if available:
+                break
     from international_demos import approved, prepare
     def priority(p):
         trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
@@ -1035,6 +1050,8 @@ def main():
         "product_code": code_info,
     }
     video.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    if os.getenv("RESERVE_PRODUCT_FAMILY")=="true":
+        reserve(args.date,[product["name"]])
     print(f"SHOPEE_VIDEO_READY: {video}")
     print(f"SHOPEE_SHORT_READY: {short['video']} | {short['title']}")
     print(f"SEO_TITLE: {title}")

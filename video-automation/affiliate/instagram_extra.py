@@ -107,24 +107,35 @@ def pick_products(date: str, index: int, names: set[str], count: int) -> list[di
         match = re.search(r"-(?:product|item)-([A-Za-z0-9_-]+)\.json$", name)
         if match:
             used.add(match.group(1))
+    from variety import recent,key,themed
+    seen=recent(date)
     if count==1:
         from fetch_shopee_products import trends_first
         hits,_,_=trends_first(app_id,secret,date)
         for product in hits:
             item=str(product.get("item_id") or "")
-            if (item.isdigit() and item not in used and str(product.get("affiliate_url","")).startswith("https://")
+            if (item.isdigit() and item not in used and key(product["name"]) not in seen and str(product.get("affiliate_url","")).startswith("https://")
                     and str(product.get("image_url","")).startswith("https://")):
                 return [product]
     day_number = datetime.strptime(date, "%Y-%m-%d").timetuple().tm_yday
-    for attempt in range(4):
-        keyword = KEYWORDS[(day_number * 7 + index + attempt * 5) % len(KEYWORDS)]
+    pool=[]
+    for attempt in range(6):
+        keyword = KEYWORDS[(day_number * 7 + index + attempt * 7) % len(KEYWORDS)]
         try:
             products = rank_products(fetch_products(keyword, app_id, secret))
         except RuntimeError as error:
             print(f"INSTAGRAM_EXTRA_FEED_RETRY: {keyword}: {str(error)[:120]}", flush=True)
             continue
+        if count>1:
+            pool.extend(products)
+            batch=themed(pool,seen,used,count)
+            if batch:
+                return batch
+            continue
         chosen = []
         for product in products:
+            if key(product["name"]) in seen:
+                continue
             item_id = str(product.get("item_id") or "").strip()
             if (item_id.isdigit() and item_id not in used
                     and str(product.get("affiliate_url", "")).startswith("https://")
@@ -165,7 +176,9 @@ def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = Tru
     photos = [source] if not gallery else fetch_product_gallery_images(str(product.get("product_url") or ""), item_id, folder, source,
                                           max_images=6, primary_image_url=str(product["image_url"]))
     name = clean_product_name(str(product["name"]), str(product.get("shop_name") or ""))
-    keyword = infer_product_category(name, str(product.get("keyword") or "ofertas e produtos online"))
+    from variety import identify
+    category=identify(product["name"])[0]
+    keyword = category or infer_product_category(name, str(product.get("keyword") or "ofertas e produtos online"))
     display_name = build_display_product_name(name)
     code_info = fetch_product_code(product, (index - 1) % 10 + 1)
     if kind=="reels" and not code_info:
@@ -331,6 +344,13 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
     if kind == "carousel":
         items = [prepare(product, date, index, kind, gallery=False)
                  for product in pick_products(date, index, names, CAROUSEL_SIZE)]
+        categories={item["keyword"] for item in items}
+        if len(categories)!=1 or len(items)<3:
+            raise RuntimeError("Carrossel incoerente")
+        import hashlib
+        if len({hashlib.sha256(Path(i["photos"][0]).read_bytes()).digest() for i in items})!=len(items):
+            raise RuntimeError("Imagem repetida no carrossel")
+        print("CAROUSEL_VERIFIED:",items[0]["keyword"],[i["display_name"] for i in items])
         info = {**items[0], "items": items, "caption": carousel_caption(items)}
     else:
         info = prepare(pick_product(date, index, names), date, index, kind)
@@ -358,6 +378,9 @@ def run(date: str, index: int, kind: str, dry_run: bool, test: bool) -> int:
                                   {"status": "skipped", "reason": "existing_product"})
             print("INSTAGRAM_EXTRA_SKIP_DUPLICATE: produto já localizado no feed.")
             return 0
+    if not test:
+        from variety import reserve
+        reserve(date,[i["demo_name"] for i in info.get("items",[info])])
     # Reels extras = "Reels de teste" (só não seguidores primeiro); os Reels dos horários do YouTube
     # seguem normais -> no dia eles se intercalam (normal 08:00, teste ~11:00, normal 14:00, teste ~15:40...).
     trial = kind == "reels" and trial_reels_enabled()
