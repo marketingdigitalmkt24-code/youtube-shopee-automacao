@@ -695,6 +695,8 @@ def build_short_package(day: Path, stem: str, display_name: str, keyword: str, b
          "facebook":"Abra o link da descrição","instagram":"Acesse o link na bio"}[platform]
     if platform in ("facebook","instagram") and comment_keyword():
         cta=f"Comente {comment_keyword()}"
+    if code_info and platform!="facebook" and not (platform=="instagram" and comment_keyword()):
+        cta={"instagram":"Link na bio","youtube":"Link no canal","facebook":"Link na descrição"}[platform]+f" • Código {code_info['code']}"
     base,mode,source=showcase(demo_name or display_name,photos,short_dir,duration,True,platform,item_id,cta,display_name)
     insert=(source,"footage") if source else None
     print(f"PRODUCT_SHOWCASE: {platform} {mode}")
@@ -810,6 +812,8 @@ def main():
     from product_motion import footage, kind
     from fetch_shopee_products import is_eligible_product
     from variety import recent,key,reserve
+    from buying_intent import ranked,score,evidence
+    products=ranked(products)
     seen=recent(args.date)
     available=[p for p in products if str(p.get("item_id","")).strip() not in used and key(p["name"]) not in seen]
     if not available:
@@ -819,18 +823,18 @@ def main():
                 offers=fetch_products(KEYWORDS[(slot+offset)%len(KEYWORDS)],os.environ["SHOPEE_APP_ID"],os.environ["SHOPEE_APP_SECRET"])
             except (RuntimeError,requests.RequestException):
                 continue
-            available=[p for p in rank_products(offers) if str(p["item_id"]) not in used and key(p["name"]) not in seen]
+            available=[p for p in ranked(offers) if str(p["item_id"]) not in used and key(p["name"]) not in seen]
             if available:
                 break
     from international_demos import approved, prepare
     def priority(p):
         trend=bool(p.get("trending_topic") or p.get("viral_reference") or p.get("viral_match"))
-        return (is_eligible_product(p),approved(p) or bool(footage(p.get("item_id"))),trend,p.get("viral_match")=="link",
+        return (score(p),approved(p) or bool(footage(p.get("item_id"))),trend,p.get("viral_match")=="link",
                 bool(p.get("recent_candidate")),bool(footage(p.get("item_id"))),kind(str(p.get("name","")))!="detail")
     # Preserve ranking within each group and limit reordering to the first offers.
     product = max(available,key=priority,default=None)
     if product is None:
-        raise RuntimeError("Todos os produtos retornados já foram publicados neste mês; nenhum vídeo repetido foi criado.")
+        raise RuntimeError("Sem oferta inédita com preço, demanda, avaliação e comissão válidos.")
 
     item_id = str(product.get("item_id", "")).strip()
     affiliate_url = str(product.get("affiliate_url", "")).strip()
@@ -888,7 +892,8 @@ def main():
         "jardinagem": "Pode ajudar nos cuidados com plantas e na manutenção do jardim.",
         "saúde e cuidados pessoais": "Confira as características, instruções e indicação de uso do produto.",
     }
-    benefit = highlights.get(keyword.lower(), "Veja como este produto pode se encaixar na sua rotina.")
+    benefit = highlights.get(keyword.lower(), "Confira se esta opção atende ao que você procura.")
+    print("OFFER_SELECTED",item_id,score(product),evidence(product))
     rating = product.get("rating")
     rating_line = ""
     try:
@@ -911,7 +916,7 @@ def main():
         f"{build_product_keyword_intro(display_name, keyword)} "
         f"{benefit} "
         f"{buying_tip(display_name, keyword)} "
-        f"{rating_line}"
+        f"{evidence(product)} "
         "Para ver o preço atualizado e comprar, use o primeiro link da descrição deste vídeo. "
         "Se gostou, deixe seu like e inscreva-se no canal para acompanhar mais achadinhos."
     )
@@ -1019,7 +1024,7 @@ def main():
         print(f"::warning::FACEBOOK_PACKAGE_SKIPPED: {str(error)[:200]}", flush=True)
         facebook = None
     try:
-        instagram = build_instagram_package(day, stem, display_name, keyword, benefit, visual_images, title,
+        instagram = build_instagram_package(day, stem, display_name, keyword, evidence(product), visual_images, title,
                                             affiliate_url, args.date, slot, code_info=code_info,
                                             searches=related,item_id=item_id,demo_name=original_name)
     except Exception as error:  # noqa: BLE001

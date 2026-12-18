@@ -87,6 +87,8 @@ def fetch_product_code(product: dict, slot: int) -> dict | None:
     if not token or not item_id:
         print("PRODUCT_CODE_SKIPPED: configure o secret SEO_AGENT_TOKEN neste repositório.", flush=True)
         return None
+    from buying_intent import site_offer
+    product=site_offer(product,os.getenv("SHOPEE_APP_ID"),os.getenv("SHOPEE_APP_SECRET"))
     try:
         response = requests.post(f"{CODE_SITE}/api/youtube-products", json=request_body(token, slot, product),
                                  headers={"Accept": "application/json"}, timeout=90)

@@ -109,20 +109,17 @@ def pick_products(date: str, index: int, names: set[str], count: int) -> list[di
             used.add(match.group(1))
     from variety import recent,key,themed
     seen=recent(date)
+    from buying_intent import ranked
+    hits=[]
     if count==1:
         from fetch_shopee_products import trends_first
         hits,_,_=trends_first(app_id,secret,date)
-        for product in hits:
-            item=str(product.get("item_id") or "")
-            if (item.isdigit() and item not in used and key(product["name"]) not in seen and str(product.get("affiliate_url","")).startswith("https://")
-                    and str(product.get("image_url","")).startswith("https://")):
-                return [product]
     day_number = datetime.strptime(date, "%Y-%m-%d").timetuple().tm_yday
     pool=[]
     for attempt in range(6):
         keyword = KEYWORDS[(day_number * 7 + index + attempt * 7) % len(KEYWORDS)]
         try:
-            products = rank_products(fetch_products(keyword, app_id, secret))
+            products = ranked(hits+fetch_products(keyword, app_id, secret))
         except RuntimeError as error:
             print(f"INSTAGRAM_EXTRA_FEED_RETRY: {keyword}: {str(error)[:120]}", flush=True)
             continue
@@ -181,9 +178,10 @@ def prepare(product: dict, date: str, index: int, kind: str, gallery: bool = Tru
     keyword = category or infer_product_category(name, str(product.get("keyword") or "ofertas e produtos online"))
     display_name = build_display_product_name(name)
     code_info = fetch_product_code(product, (index - 1) % 10 + 1)
-    if kind=="reels" and not code_info:
-        raise RuntimeError("Reel sem código do site. Aguarde nova tentativa.")
-    benefit = "Veja as fotos do anúncio e confira medidas, materiais e o que acompanha antes de escolher."
+    if not code_info:
+        raise RuntimeError("Produto sem código do site. Aguarde nova tentativa.")
+    from buying_intent import evidence
+    benefit = evidence(product)
     hashtags = hashtags_line(["#AchadinhosShopee", hashtag(display_name), hashtag(keyword), "#Shopee"], limit=4)
     caption = build_instagram_caption(display_name, keyword, benefit, hashtags, code_info)
     return {"item_id": item_id, "demo_name":product.get("name"), "folder": folder, "photos": photos, "display_name": display_name,
